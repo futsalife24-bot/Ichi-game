@@ -60,6 +60,7 @@ export function validIslandActivityState(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   if (value.retries !== undefined && !bounded(value.retries, 2)) return false;
   if (value.guided !== undefined && typeof value.guided !== 'boolean') return false;
+  if (value.historyIncomplete !== undefined && typeof value.historyIncomplete !== 'boolean') return false;
   const a = activityById(value.id);
   const maxPick = a?.items?.length ?? a?.pieces?.length ?? a?.guests ?? a?.total ?? a?.groups?.[1] ?? 0;
   const base = Boolean(a && bounded(value.phase, 4) && bounded(value.guideStage, 2) && Array.isArray(value.picks) && value.picks.length <= 24 && value.picks.every((n) => bounded(n, maxPick - 1)) && new Set(value.picks).size === value.picks.length

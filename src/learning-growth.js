@@ -19,6 +19,7 @@ function validLog(log, limits, activity) {
   return object(log) && Object.entries(log).every(([key, part]) =>
     Object.hasOwn(limits, key) && object(part) && within(part.level, limits[key])
     && within(part.finished, Number.MAX_SAFE_INTEGER) && within(part.together, part.finished)
+    && (part.unknown === undefined || (activity && within(part.unknown, part.finished - part.together)))
     && Array.isArray(part.recent) && part.recent.length <= Math.min(part.finished, 4)
     && part.recent.every(e => object(e) && typeof e.key === 'string' && e.key.length > 0 && e.key.length <= 24
       && (!activity || ACTIVITY_PATH[e.key]?.domain === key)
@@ -41,7 +42,7 @@ function advance(old = empty(), key, retries, help, max, comparable) {
       if (next || back) { level += next ? 1 : -1; recent = []; }
     }
   }
-  return {level, finished:finished + 1, together:together + Number(help), recent};
+  return {...old, level, finished:finished + 1, together:together + Number(help), recent};
 }
 
 export function recordActivity(progress, state) {
@@ -49,8 +50,10 @@ export function recordActivity(progress, state) {
   const previous = progress.growth?.[domain];
   const level = previous?.level ?? 0;
   // 背伸びして選んだ課題での試行錯誤や、やさしい復習での成功を混ぜない。
-  const comparable = stage === level + 1 || (stage > level + 1 && !state.retries && !state.guided);
+  const comparable = !state.historyIncomplete &&
+    (stage === level + 1 || (stage > level + 1 && !state.retries && !state.guided));
   const part = advance(previous, state.id, state.retries ?? 0, Boolean(state.guided), ACTIVITY_MAX[domain], comparable);
+  if (state.historyIncomplete && !state.guided) part.unknown = (part.unknown ?? 0) + 1;
   return {...progress, growth:{...progress.growth, [domain]:part}};
 }
 

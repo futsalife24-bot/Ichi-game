@@ -48,6 +48,7 @@ function overview(save, root, add) {
       .sort((a,b) => activityCost(progress,a.id) - activityCost(progress,b.id));
     add(card,'strong',name);
     add(card,'span',log ? `完了 ${log.finished}回　手助けを選んだ回 ${log.together}回` : 'これから遊べます');
+    if (log?.unknown) add(card,'span',`旧記録で手助けの有無が不明な回 ${log.unknown}回`);
     add(card,'p',`${next.icon} 第${next.island}島　${next.title}`);
   }
   const detail = add(root,'details',''); detail.className='records-guide';

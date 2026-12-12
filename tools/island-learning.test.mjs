@@ -5,7 +5,7 @@ import {freshSave, validateGameSave} from '../src/save.js';
 import {newPlaySettings} from '../src/play-settings.js';
 import {createProfileStore} from '../src/profiles.js';
 import {numberIdeaIndex, setupRecordsUI} from '../src/records-ui.js';
-import { ISLAND_ACTIVITIES } from '../src/island-activities.js';
+import { ISLAND_ACTIVITIES, initialActivityState } from '../src/island-activities.js';
 import { ACTIVITY_VOICE_LINES } from '../src/activity-voice-lines.js';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -126,6 +126,38 @@ test('やり直し後の中断と手助けを再開し、完了できた保存�
   again.startActivity('I02-Q03'); assert.equal(again.activityState.guideStage,1);
   const broken=structuredClone(save); broken.islandActivities.growth.language.recent[0].key='I03-Q01';
   assert.throws(()=>validateGameSave(broken));
+}));
+
+test('旧版の途中回では、再保存・再開後も分かる手助けだけを数え、自動段階を変えない',()=>withFakeBrowser(()=>{
+  for (const stage of [0,1,2]) {
+    const current={...initialActivityState('I02-Q03'),guideStage:stage};
+    const save={...freshSave(),islandActivities:{version:1,completed:[],current}};
+    const resume=()=>{
+      const g=new IslandLearning({getProgress:()=>save.islandActivities,saveProgress:next=>{
+        save.islandActivities=structuredClone(next);validateGameSave(save);return true;
+      }});
+      g.open(2);assert.ok(g.startActivity(current.id,true));return g;
+    };
+    const first=resume();first.activityAction({type:'guide',stage:2});first.close();
+    const second=resume();second.activityAction({value:'B'});second.close();
+    const last=resume();last.activityAction({value:'A'});
+    const old=save.islandActivities.growth.language;
+    assert.equal(old.finished,1);assert.equal(old.together,stage===1?1:0);
+    assert.equal(old.unknown??0,stage===1?0:1);assert.deepEqual(old.recent,[]);
+    last.startActivity(current.id);last.activityAction({value:'A'});
+    assert.equal(save.islandActivities.growth.language.recent.length,1);
+    assert.equal(save.islandActivities.growth.language.unknown,old.unknown);
+    const bad=structuredClone(save);bad.islandActivities.growth.language.unknown=3;
+    assert.throws(()=>validateGameSave(bad));
+  }
+}));
+
+test('旧版で「いっしょ」を選んだ直後から正解しても手助けを保持する',()=>withFakeBrowser(()=>{
+  const current={...initialActivityState('I02-Q03'),guideStage:1};
+  const game=new IslandLearning({getProgress:()=>({version:1,completed:[],current})});
+  game.open(2);game.startActivity(current.id,true);game.activityAction({value:'A'});
+  assert.equal(game.progress.growth.language.together,1);
+  assert.deepEqual(game.progress.growth.language.recent,[]);
 }));
 
 test('色の経験で見本が変わっても観察や言葉は独立し、予想を正誤で扱わない',()=>withFakeBrowser(()=>{

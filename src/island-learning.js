@@ -374,9 +374,14 @@ export class IslandLearning {
     this.stopSpeech(); this.voice?.stop?.();
     this.kind = null; this.question = null;
     const continuing = resume && this.progress.current?.id === id;
-    const next = continuing ? this.progress.current : {
+    let next = continuing ? this.progress.current : {
       ...initialActivityState(id), guideStage:startingGuide(this.progress, id), retries:0, guided:false,
     };
+    // 旧版では「いっしょ」だけは手助けを選んだと分かる。再保存しても欠けた履歴は補わない。
+    if (continuing && !next.done && (next.guided === undefined || next.retries === undefined)) {
+      next = {...next, historyIncomplete:true};
+      if (next.guideStage === 1) next.guided = true;
+    }
     if (!continuing && !this.saveActivity(next)) return false;
     this.activity = activity; this.activityState = next;
     this.onActivityState?.({ id, state: next, decor: this.progress.decor });
