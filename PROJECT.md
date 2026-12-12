@@ -1,4 +1,12 @@
-# 現在地：八島の操作と中断復帰を改善、独立再監査合格、未公開（2026-12-12）
+# 現在地　分野別の難易度調整と手助けを実装、再監査合格、未公開（2026-12-13）
+
+作業ブランチ [codex/island-ui-lightweight-polish](https://github.com/futsalife24-bot/Ichi-game/tree/codex/island-ui-lightweight-polish) の開始版 `120ce25` から初回 `007aca7`、[修正版 f66a10b](https://github.com/futsalife24-bot/Ichi-game/commit/f66a10b0e9238caaf3e66f71e85c8f7295c7b6f6) へ。第一島の設定反映、学校と復習の独立した出題、島の７分野別のおすすめ、保護者向けの数の遊び８例を追加。旧版から再開した回の手助けの誤集計を修正。自動テスト469件、台帳・島素材・音声、GitHub の検査に成功。[独立再監査](https://chatgpt.com/c/6b1d5db7-1600-83ec-abd1-89ece2559c20)で必須修正０件。Chrome で設定・中断・学校・手助けを検証。実機および子どもとの確認は未実施。詳細は[分野別の調整と検証記録](docs/learning-growth.md)。main と公開版は変更していない。
+
+## 次のタスク　縦横どちらでも遊べるようにする（2026-12-12 受付）
+
+本人の指定で難易度調整の次に着手する。現在は未実装。縦向きの案内画面、全画面時の横固定、ホーム画面からの起動指定を見直し、端末の回転で縦横を切り替えられるようにする。８島のカメラと操作位置、安全領域を両向きで検証し、会話・運搬・学校・中断中に回転しても進行が残るか、表示が隠れたり入力が残ったりしないかを確かめる。
+
+# 八島の操作と中断復帰を改善、独立再監査合格、未公開（2026-12-12）
 
 作業ブランチ [codex/island-ui-lightweight-polish](https://github.com/futsalife24-bot/Ichi-game/tree/codex/island-ui-lightweight-polish)。開始 `3cf954e`、初回 `38cf07a`、最終実装 [e19f17b](https://github.com/futsalife24-bot/Ichi-game/commit/e19f17b264ec6e743d856cd2665b8eaa7b0de808) を保存・同期。第一島のリュック、ヒントと移動補助、島選択と住民の会話、報酬演出、操作の中断・復帰、庭の軽量化を実装。花の数を維持して第一島の庭の三角形を約27.5%削減。
 
