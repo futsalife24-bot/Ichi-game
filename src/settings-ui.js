@@ -1,20 +1,25 @@
 import {SETTING_DOMAINS,newPlaySettings} from './play-settings.js';
 import {TYPES,suggest,afterSettings} from './suggestions.js';
 import {adaptiveLevel,afterAdaptiveSettings} from './adaptive-play.js';
+const CONTENT = {
+  color:['２択','３択','４択','５択'], shape:['２択','３択'],
+  count:['１個','１〜３個','１〜５個','１〜10個'], language:['３文字','５文字','15文字'],
+};
 export function setupSettingsUI(save,persist,profileLabel="いまの子") {
   const $=id=>document.getElementById(id);
   const fields={};
   const renderAutomatic=()=>{
     $('adaptiveStatus').textContent=Object.entries(SETTING_DOMAINS).map(([key,def])=>{
       const fixed=save.playSettings?.domains[key]?.level;
-      const level=fixed??adaptiveLevel(save.adaptivePlay,key==='language'?'moji':key);
-      return `${def.label}：設定${level+1}${fixed==null?'（自動）':'（固定）'}`;
+      const level=fixed??(key==='language'?(save.islandActivities?.practice?.hira?.level??0):adaptiveLevel(save.adaptivePlay,key));
+      return `${key==='language'?'ひらがな':def.label} ${CONTENT[key][level]}${fixed==null?'（自動）':'（固定）'}`;
     }).join(' ／ ');
   };
   const renderSuggestions=()=>{
     const container=$('suggestionRows');container.replaceChildren();
     const add=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;};
     for(const [kind,def] of Object.entries(TYPES)){
+      if (kind === 'moji') continue;
       const result=suggest(save,kind),row=add(container,'tr','');
       add(row,'th',kind==='moji'?'ひらがな':SETTING_DOMAINS[def.domain].label).scope='row';
       const status=result.status;
@@ -34,7 +39,7 @@ export function setupSettingsUI(save,persist,profileLabel="いまの子") {
     const row=document.createElement('tr'),name=document.createElement('th');
     name.scope='row';name.textContent=def.label;row.append(name);fields[key]={};
     for (const [kind,options] of [
-      ['level',[['','遊びに合わせて自動調整'],...Array.from({length:def.levels},(_,i)=>[String(i),`設定${i+1}で固定`])]],
+      ['level',[['','自動調整'],...CONTENT[key].map((content,i)=>[String(i),`${i+1}・${content}で固定`])]],
       ['hints',[['auto','自動でも出す'],['manual','押した時だけ']]],
     ]) {
       const cell=document.createElement('td'),select=document.createElement('select');
@@ -56,17 +61,23 @@ export function setupSettingsUI(save,persist,profileLabel="いまの子") {
     const next=newPlaySettings();
     for (const k of Object.keys(fields)) next.domains[k]={level:fields[k].level.value===''?null:Number(fields[k].level.value),hints:fields[k].hints.value};
     const before=save.playSettings,oldSuggestions=save.suggestions,oldAdaptive=save.adaptivePlay;
+    const progress = save.islandActivities;
+    const hira = progress?.practice?.hira;
+    if (hira && (before?.domains.language.level ?? null) !== next.domains.language.level) {
+      save.islandActivities = {...progress, practice:{...progress.practice, hira:{...hira, recent:[]}}};
+    }
     save.suggestions=afterSettings(oldSuggestions,before,next,(save.observations?.nextId??1)-1);
     const adaptive=afterAdaptiveSettings(oldAdaptive,before,next,(save.observations?.nextId??1)-1);
     if(adaptive!==undefined)save.adaptivePlay=adaptive;
     save.playSettings=next;
     if (!persist()) {
+      if (progress !== undefined) save.islandActivities = progress;
       if (before===undefined) delete save.playSettings;else save.playSettings=before;
       if(oldSuggestions===undefined)delete save.suggestions;else save.suggestions=oldSuggestions;
       if(oldAdaptive===undefined)delete save.adaptivePlay;else save.adaptivePlay=oldAdaptive;
       $('playSettingsPanel').classList.add('hidden');return;
     }
-    $('settingsMessage').textContent='保存しました。次の「みつける あそび」から使います。';
+    $('settingsMessage').textContent='保存しました。次に遊びを始める時から使います。';
     renderSuggestions();renderAutomatic();
   };
 }

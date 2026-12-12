@@ -13,7 +13,7 @@ import { beginObservation, noteObservation, finishObservation } from './observat
 import { resolvePlaySettings } from './play-settings.js';
 import { addEvidence } from './suggestions.js';
 import { addAdaptiveEvidence } from './adaptive-play.js';
-import { FIRST_TYPES, firstCount } from './island-rules.js';
+import { FIRST_TYPES, firstCountForLevel } from './island-rules.js';
 const HINT_AFTER = 18;
 const INVITATION_QUESTS = Object.freeze({
   'I01-Q01': { type: 'color', target: COLORS[0] },
@@ -41,6 +41,7 @@ export class QuestManager {
     this.timer = 0;
     this.elapsed = 0;
     this.hinted = false;
+    this.wrongStreak = 0;
     this.lastType = null;
     this.observationId = null;
     this.saveFailed = false;
@@ -135,10 +136,13 @@ export class QuestManager {
     const replacing=singleSave && this.observationId !== null;
     if (this.observationId !== null && !replacing) this.stop();
     if (this.saveFailed) return false;
-    this.activitySettings = resolvePlaySettings(this.save.playSettings,type,this.save.stars,this.save.adaptivePlay);
-    // だいいちの しまは、ほしや せっていが ふえても やさしいまま。
-    if (this.starter) this.activitySettings = { ...this.activitySettings, level: 0, automatic: false };
-    this.countNeed = this.starter ? firstCount(this.save.questIdx) : null;
+    const settings = resolvePlaySettings(this.save.playSettings,type,this.save.stars,this.save.adaptivePlay);
+    // 招待を終了済みとして保存する前に、正解を置けることを確かめる。
+    const reserved = singleSave && type !== 'animal' ? this.spawnSpots(2 + settings.level) : null;
+    if (reserved?.length === 0) return false;
+    this.activitySettings = settings;
+    this.countNeed = this.starter && type === 'count'
+      ? firstCountForLevel(this.activityLevel, this.save.observations?.domains.count.completed ?? 0) : null;
     const previousIdx = this.save.questIdx;
     if (advance) this.save.questIdx++;
     const previous=replacing ? finishObservation(this.save.observations,this.observationId,'interrupted') : this.save.observations;
@@ -148,23 +152,25 @@ export class QuestManager {
     this.observationId = next.active.id;
     this.clearItems();
     this.quest = { type, got: 0, need: 1 };
-    this['setup_' + type](target);
-    this.evidenceChallenge={target:this.quest.target?.id??this.quest.target?.ch,choices:this.items.length,need:this.quest.need};
+    if (this['setup_' + type](target, reserved) === false) { this.stop(); return false; }
+    this.evidenceChallenge={target:this.quest.target?.id??this.quest.target?.ch,choices:this.items.length,need:this.quest.need,taskVersion:this.starter?3:1};
     this.state = 'active';
     this.elapsed = 0;
     this.hinted = false;
+    this.wrongStreak = 0;
     this.ui.setQuest(this.quest.card);
     this.audio.sparkle();
     this.voice.say(this.quest.line);
     return true;
   }
 
-  setup_color(forcedTarget = null) {
-    const pool = COLORS.slice(0, this.starter ? 3 : [4, 6, 7, 8][this.activityLevel]);
+  setup_color(forcedTarget = null, reserved = null) {
+    const pool = COLORS.slice(0, this.starter ? [3, 4, 6, 8][this.activityLevel] : [4, 6, 7, 8][this.activityLevel]);
     const target = forcedTarget ?? pick(pool);
-    const others = shuffle(pool.filter((c) => c !== target)).slice(0, this.starter ? 1 : Math.min(pool.length - 1, 3 + this.activityLevel));
-    const spots = this.spawnSpots(1 + others.length);
-    const list = shuffle([target, ...others]);
+    const others = shuffle(pool.filter((c) => c !== target)).slice(0, this.starter ? 1 + this.activityLevel : Math.min(pool.length - 1, 3 + this.activityLevel));
+    const spots = reserved ?? this.spawnSpots(1 + others.length);
+    if (!spots.length) return false;
+    const list = shuffle([target, ...others.slice(0, spots.length - 1)]);
     list.forEach((c, i) => {
       if (!spots[i]) return;
       this.addItem(makeBalloon(c.hex), spots[i], { yOff: 1.9, radius: 1.2, correct: c === target, data: c, spinSpeed: 0.3 });
@@ -181,6 +187,7 @@ export class QuestManager {
     const f = FRUITS[kind];
     const wanted = this.countNeed ?? Math.min(10, 2 + this.activityLevel + Math.floor(Math.random() * 2));
     const spots = this.spawnSpots(wanted + 1);
+    if (!spots.length) return false;
     const need = Math.min(wanted, spots.length);
     spots.forEach((s) => this.addItem(makeFruit(kind), s, { yOff: 0.55, radius: 1.0, correct: true, data: kind }));
     Object.assign(this.quest, {
@@ -191,13 +198,14 @@ export class QuestManager {
     });
   }
 
-  setup_shape(forcedTarget = null) {
-    const pool = SHAPES.slice(0, this.starter ? 3 : [4, 5, 5, 5][this.activityLevel]);
+  setup_shape(forcedTarget = null, reserved = null) {
+    const pool = SHAPES.slice(0, this.starter ? [3, 5][this.activityLevel] : [4, 5, 5, 5][this.activityLevel]);
     const target = forcedTarget ?? pick(pool);
     const palette = shuffle(COLORS.slice(0, 7));
-    const choices = this.starter ? shuffle([target, pick(pool.filter(s => s !== target))]) : shuffle(pool);
-    const spots = this.spawnSpots(choices.length);
-    choices.forEach((s, i) => {
+    const choices = this.starter ? [target, ...shuffle(pool.filter(s => s !== target)).slice(0, this.activityLevel + 1)] : shuffle(pool);
+    const spots = reserved ?? this.spawnSpots(choices.length);
+    if (!spots.length) return false;
+    shuffle([target, ...choices.filter(s => s !== target).slice(0, spots.length - 1)]).forEach((s, i) => {
       if (!spots[i]) return;
       this.addItem(makeShape(s.id, palette[i].hex), spots[i], { yOff: 1.3, radius: 1.2, correct: s === target, data: s, spinSpeed: 1.0 });
     });
@@ -322,6 +330,7 @@ export class QuestManager {
     this.effects.hideGuide();
     this.elapsed = 0;
     this.hinted = false;
+    this.wrongStreak = 0;
     if (q.type === 'count') {
       q.got++;
       this.audio.count(q.got);
@@ -352,7 +361,8 @@ export class QuestManager {
 
   onWrong(it) {
     if (it.cool > 0) return;
-    if (!it.observedContact && !this.note('selections')) return;
+    const newContact = !it.observedContact;
+    if (newContact && !this.note('selections')) return;
     it.observedContact = true;
     it.cool = 3.5;
     it.jiggle = 1;
@@ -362,6 +372,12 @@ export class QuestManager {
     else if (q.type === 'shape') this.voice.say(L.shapeWrong(it.data, q.target));
     else if (q.type === 'moji') this.voice.say(L.mojiWrong(it.data));
     if (this.starter) this.ui.encourage?.();
+    if (newContact) this.noteWrongContact();
+  }
+
+  noteWrongContact() {
+    this.wrongStreak = (this.wrongStreak ?? 0) + 1;
+    if (this.wrongStreak >= 2 && this.activitySettings?.hints === 'auto' && !this.hinted) this.showHint();
   }
 
   /** どうぶつに あった とき（animals から よばれる） */
@@ -375,6 +391,7 @@ export class QuestManager {
         this.complete(L.animalRight(a.def));
       } else {
         this.voice.say(L.animalWrong(a.def, ANIMALS[q.target]), { who });
+        this.noteWrongContact();
       }
       return;
     }
@@ -431,7 +448,7 @@ export class QuestManager {
     const previousAdaptive = this.save.adaptivePlay;
     const adaptive = addAdaptiveEvidence(previousAdaptive,previous?.active?{...previous.active,outcome:'completed'}:null,this.evidenceChallenge,this.activitySettings);
     if(adaptive!==undefined)this.save.adaptivePlay=adaptive;
-    const evidence = this.starter ? previousSuggestions : addEvidence(previousSuggestions,previous?.active?{...previous.active,outcome:'completed'}:null,this.evidenceChallenge,this.activitySettings);
+    const evidence = addEvidence(previousSuggestions,previous?.active?{...previous.active,outcome:'completed'}:null,this.evidenceChallenge,this.activitySettings);
     if(evidence!==undefined)this.save.suggestions=evidence;
     if (this.observationId !== null) this.save.observations = finishObservation(previous,this.observationId,'completed');
     this.pendingReward = this.awardStar();

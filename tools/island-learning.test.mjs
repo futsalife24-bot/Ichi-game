@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { IslandLearning, makeIslandQuestion, isIslandAnswerCorrect } from '../src/island-learning.js';
+import { IslandLearning, makeIslandQuestion, isIslandAnswerCorrect, activityHint } from '../src/island-learning.js';
+import {freshSave, validateGameSave} from '../src/save.js';
+import {newPlaySettings} from '../src/play-settings.js';
+import {createProfileStore} from '../src/profiles.js';
+import {numberIdeaIndex, setupRecordsUI} from '../src/records-ui.js';
 import { ISLAND_ACTIVITIES } from '../src/island-activities.js';
 import { ACTIVITY_VOICE_LINES } from '../src/activity-voice-lines.js';
 import { readFileSync } from 'node:fs';
@@ -98,6 +102,95 @@ function findClass(node, className) {
   return [node, ...node.children.flatMap((child) => findClass(child,className))]
     .filter((item) => item.className?.split(' ').includes(className));
 }
+
+test('やり直し後の中断と手助けを再開し、完了できた保存だけを分野ごとに一回記録する',()=>withFakeBrowser(()=>{
+  const save=freshSave(); let fail=false;
+  const open=()=>new IslandLearning({getProgress:()=>save.islandActivities,saveProgress:p=>{
+    if (fail) return false;
+    save.islandActivities=structuredClone(p); validateGameSave(save); return true;
+  }});
+  const game=open(); game.open(2); game.startActivity('I02-Q03');
+  for(const value of ['B','C']) assert.equal(game.activityAction({value}),false);
+  assert.match(game.activityFeedback.textContent,/A/);
+  game.activityAction({type:'guide',stage:1});game.activityAction({type:'guide',stage:2});game.close();
+  assert.equal(save.islandActivities.growth,undefined);
+  const again=open();again.open(2);again.startActivity('I02-Q03',true);
+  assert.equal(again.activityState.retries,2);assert.equal(again.activityState.guideStage,2);
+  fail=true;assert.equal(again.activityAction({value:'A'}),false);
+  assert.equal(again.progress.growth,undefined);assert.equal(save.islandActivities.current.done,false);
+  fail=false;assert.equal(again.activityAction({value:'A'}),true);
+  assert.equal(again.activityAction({value:'A'}),false);
+  const log=save.islandActivities.growth;
+  assert.equal(log.language.finished,1); assert.equal(log.language.together,1);
+  assert.equal(log.count,undefined); assert.equal(save.observations,undefined);
+  again.startActivity('I02-Q03'); assert.equal(again.activityState.guideStage,1);
+  const broken=structuredClone(save); broken.islandActivities.growth.language.recent[0].key='I03-Q01';
+  assert.throws(()=>validateGameSave(broken));
+}));
+
+test('色の経験で見本が変わっても観察や言葉は独立し、予想を正誤で扱わない',()=>withFakeBrowser(()=>{
+  let saved; const game=new IslandLearning({getProgress:()=>saved,saveProgress:p=>{saved=p;return true;}});
+  for(let i=0;i<4;i++){
+    game.open(2);
+    game.startActivity('I02-Q02');
+    game.activityAction({type:'put',index:0,bin:0});game.activityAction({type:'put',index:2,bin:0});
+  }
+  assert.equal(saved.growth.color.level,0);
+  game.open(3);game.startActivity('I03-H01');
+  for(let i=0;i<3;i++) game.activityAction({type:'take',index:i});
+  game.activityAction({type:'deliver'});
+  assert.equal(saved.growth.color.level,1);
+  game.open(2);game.startActivity('I02-Q02');assert.equal(game.activityState.guideStage,2);
+  game.startActivity('I02-Q03');assert.equal(game.activityState.guideStage,0);
+  game.open(6);game.startActivity('I06-Q02'); assert.equal(game.activityState.guideStage,1);
+  assert.ok(!activityHint(game.activity,game.activityState).includes(game.activity.result));
+  game.activityAction({type:'predict',value:'🌱'}); game.activityAction({type:'observe'});game.activityAction({type:'finish'});
+  assert.equal(saved.growth.observe.finished,1);assert.equal(saved.growth.observe.recent[0].retries,0);
+}));
+
+test('ひらがなの固定範囲と復習の自動段階、２択への手助け、保存失敗と別プロフィール',()=>withFakeBrowser(()=>{
+  const data=new Map(); let n=0;
+  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+  const store=createProfileStore(storage,()=>`test-${++n}`);
+  store.open(); const id=store.create({label:'１ばん',icon:'🐰'});const save=store.load();save.playSettings=newPlaySettings();
+  let fail=false;
+  const game=new IslandLearning({getSettings:()=>save.playSettings,getProgress:()=>save.islandActivities,
+    saveProgress:p=>{if(fail)return false;save.islandActivities=p;store.write(save);return true;}});
+  const fixed=save.playSettings.domains.language;
+  for (const [island,level,index,expected] of [[2,2,5,'あ'],[3,0,3,'あ'],[3,1,5,'あ'],[3,2,5,'か']]) {
+    fixed.level=level;game.open(island);game.start('hira');assert.equal(game.setLevel(2),false);
+    game.step=index;game.showQuestion();assert.equal(game.question.target,expected);
+    assert.equal(game.answer(expected),true);
+  }
+  assert.equal(save.islandActivities.practice.hira.recent.length,0);
+  fixed.level=null;game.start('hira');
+  for(let i=0;i<4;i++) { assert.equal(game.answer(game.question.target),true);game.next.onclick(); }
+  assert.equal(save.islandActivities.practice.hira.level,1);game.start('hira');game.step=3;game.showQuestion();
+  assert.equal(game.question.target,'え');
+  const wrong=game.question.options.find(v=>v.value!=='え').value;
+  game.answer(wrong);game.answer(wrong);assert.equal(game.question.options.length,2);
+  const before=structuredClone(save);fail=true;assert.equal(game.answer('え'),false);assert.deepEqual(save,before);
+  fail=false;assert.equal(game.answer('え'),true);assert.equal(game.answer('え'),false);
+  const other=store.create({label:'２ばん',icon:'🐱'});store.select(other);
+  assert.throws(()=>store.load());
+  const second=createProfileStore(storage);second.open();
+  assert.equal(second.load().islandActivities,undefined);second.select(id);
+  const first=createProfileStore(storage);first.open();
+  assert.equal(first.load().islandActivities.practice.hira.finished,9);
+}));
+
+test('保護者向けの数の遊びは８通り。旧記録を補完せず、分野別の実例を表示する',()=>withFakeBrowser(()=>{
+  const save=freshSave();save.playSettings=newPlaySettings(); const nodes={};
+  document.getElementById=id=>nodes[id]??=new FakeElement('div');
+  setupRecordsUI(save,'１ばん');nodes.btnRecords.onclick();
+  assert.equal(findClass(nodes.learningOverview,'learning-fields')[0].children.length,7);
+  assert.equal(save.islandActivities,undefined);
+  for(let i=0;i<4;i++){save.playSettings.domains.count.level=i; assert.equal(numberIdeaIndex(save),i);}
+  const completed=['I03-Q01'];save.islandActivities={version:1,current:null,completed};assert.equal(numberIdeaIndex(save),4);
+  save.islandActivities.practice={school:{level:3}};assert.equal(numberIdeaIndex(save),5);
+  completed.push('I06-Q01');assert.equal(numberIdeaIndex(save),6);
+  completed.push('I05-Q02');assert.equal(numberIdeaIndex(save),7);
+}));
 
 test('実物の活動中は歩行を止めず、選択画面と終了だけを切り替える',()=>withFakeBrowser(()=>{
   let shown=0,cleared=0,changed=0;

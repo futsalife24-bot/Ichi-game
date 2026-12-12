@@ -279,12 +279,14 @@ export class WorldActivity {
     return true;
   }
 
-  show(activity, state) {
+  show(activity, state, guideHint) {
     if (!activity || !state) { this.clear(); return; }
     if (this.activity?.id !== activity.id || this.question) {
       this.clear(); this.anchor = this.chooseAnchor(activity);
     }
     this.activity = activity; this.state = state; this.question = null;
+    this.guideHint = guideHint;
+    this.feedbackText = '';
     this.rebuild();
   }
 
@@ -324,7 +326,7 @@ export class WorldActivity {
         : q.kind === 'shape' ? ({ まる:'●', さんかく:'▲', しかく:'■' }[option.value] ?? option.display) : option.display;
       const model = objectFor(symbol);
       this.add(model, option.display, index + (3 - q.options.length) * .5, 1,
-        () => { if (this.answerQuestion?.(option.value) === true) { this.questionSolved = true; this.feedback('できたね！'); } else this.feedback('もういちど ためそう'); },
+        () => { if (!this.questionSolved && this.answerQuestion?.(option.value) === true) { this.questionSolved = true; this.feedback('できたね！'); } },
         { kind:'choice' });
     });
   }
@@ -714,7 +716,8 @@ export class WorldActivity {
 
   feedbackLine() {
     const distance=nearby(this.player.pos,this.guidanceSpot??this.anchor);
-    return this.feedbackText || (this.carry ? `${itemName(this.carry.value)}を はこんでいるよ` : distance > 6 ? `🔻 ${this.guidanceName||'あそびの めじるし'}まで あと ${Math.round(distance)}m` : '');
+    const cue = !this.state?.done && this.state?.guideStage === 1 ? this.guideHint : '';
+    return this.feedbackText || (this.carry ? `${itemName(this.carry.value)}を はこんでいるよ` : distance > 6 ? `🔻 ${this.guidanceName||'あそびの めじるし'}まで あと ${Math.round(distance)}m` : cue || '');
   }
 
   refreshFeedback() {
@@ -780,7 +783,7 @@ export class WorldActivity {
       if (s.guideStage === 0 || s.guideStage === 1) {
         const sample = document.createElement('p'); sample.className = 'world-activity-sample';
         sample.textContent = s.guideStage === 0 ? a.sample ?? `${a.icon} ${a.title}` :
-          a.order?.[s.picks.length] ?? a.answer ?? a.result ?? a.target ?? a.icon;
+          this.guideHint ?? a.icon;
         helpBody.append(sample);
       }
       if(a.type==='observe'&&a.conditions?.length){

@@ -206,8 +206,16 @@ const learning = new IslandLearning({ ui, audio, voice, voiceEnabled: () => save
   onOpen: () => { quests.stop();help.stop();endAllFishing();voice.stop();player.setTarget(null);input.reset();refreshActivityInput(); },
   onClose: () => {invitation?.learningClosed();if(place==='island'&&mode==='play'&&!transitioning&&!saveBlocked)help.start();refreshActivityInput();},
   onCompleted: result => invitation?.activityCompleted(result),
+  getSettings: () => save.playSettings,
   getProgress: () => save.islandActivities,
-  saveProgress: next => { const previous=save.islandActivities;save.islandActivities=next;if(!persist()){save.islandActivities=previous;return false;}return true; },
+  saveProgress: next => {
+    const previous = save.islandActivities;
+    save.islandActivities = next;
+    if (persist()) return true;
+    if (previous === undefined) delete save.islandActivities;
+    else save.islandActivities = previous;
+    return false;
+  },
   onActivityState: activity => learningAreas.get(islandNumber())?.activityState(activity),
 });
 const invitationWorld = new LearningInvitationWorld({ scene, save: () => save });

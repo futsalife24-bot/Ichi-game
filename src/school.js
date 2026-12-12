@@ -8,6 +8,7 @@ import { canvasTexture, roundRect, signTexture, FONT, EMOJI_FONT } from './canva
 import { pick, shuffle } from './quests.js';
 import { L, PRAISE, THINGS, withPraise, numWord } from './lines.js';
 import { callName } from './catalog.js';
+import { recordPractice } from './learning-growth.js';
 
 export const SCHOOL_ORIGIN = new THREE.Vector3(1000, 0, 0);
 const HALF_W = 11, BACK = -9, FRONT = 6;
@@ -22,6 +23,7 @@ export const SCHOOL_SPAWN = { x: 0, z: 3.4 };
 const PAD_R = 1.45;
 
 const GAMES = ['count', 'order', 'match'];
+const COUNT_LIMITS = [3, 5, 8, 10];
 const PAD_COLORS = ['#ff6f91', '#3d9bff', '#2fbf4f', '#ff9a1f', '#9b5cff', '#ffc21a', '#20b8c4'];
 const WORD = numWord;
 
@@ -422,12 +424,14 @@ export class School {
     this.clearPads();
   }
 
-  get level() { return this.quests.level; }
-
   startRound() {
+    if (this.quests.saveFailed) return;
     this.clearPads();
     this.countAlong = null;
     this.wrongCool = 0;
+    // がっこうで あそんだ きろくだけを つかう。とちゅうで かえない。
+    this.roundLevel = this.quests.save.islandActivities?.practice?.school?.level ?? 0;
+    this.retries = 0;
     const game = GAMES[this.round % GAMES.length];
     this.round++;
     this.game = game;
@@ -446,7 +450,7 @@ export class School {
   }
 
   setup_count() {
-    const max = [5, 6, 8, 10][this.level];
+    const max = COUNT_LIMITS[this.roundLevel];
     const n = randInt(1, max);
     const thing = pick(THINGS);
     this.answer = n;
@@ -458,7 +462,7 @@ export class School {
   }
 
   setup_order() {
-    const n = [4, 5, 6, 6][this.level];
+    const n = [4, 5, 6, 6][this.roundLevel];
     const spots = this.randomPadSpots(n);
     const count = spots.length;
     const cols = shuffle(PAD_COLORS);
@@ -471,7 +475,7 @@ export class School {
   }
 
   setup_match() {
-    const max = [5, 6, 8, 10][this.level];
+    const max = COUNT_LIMITS[this.roundLevel];
     const n = randInt(1, max);
     const thing = pick(THINGS);
     this.answer = n;
@@ -513,6 +517,7 @@ export class School {
       }
       return;
     }
+    this.retries++;
     this.audio.wrong();
     if (this.game === 'count') {
       this.voice.say(L.schoolCountWrong(pad.n));
@@ -538,6 +543,7 @@ export class School {
       }
     } else if (this.wrongCool <= 0) {
       this.wrongCool = 2;
+      this.retries++;
       this.audio.wrong();
       this.voice.say(L.schoolOrderWrong(pad.n, this.next));
     }
@@ -548,10 +554,21 @@ export class School {
   }
 
   finish(line) {
+    if (this.state !== 'play' || this.quests.saveFailed) return;
     this.state = 'done';
     this.timer = 3.4;
     this.countAlong = null;
+    const save = this.quests.save;
+    const previous = save.islandActivities;
+    const key = this.game + ':' + (this.game === 'order' ? this.orderMax : this.answer);
+    save.islandActivities = recordPractice(previous, 'school', this.roundLevel, key, this.retries);
     this.pendingReward = this.quests.awardStar();
+    if (this.quests.saveFailed) {
+      if (previous === undefined) delete save.islandActivities;
+      else save.islandActivities = previous;
+      this.state = 'idle';
+      return;
+    }
     const praise = pick(PRAISE);
     this.voice.say(withPraise(line, praise));
     this.audio.fanfare();

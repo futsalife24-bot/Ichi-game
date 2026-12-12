@@ -1,5 +1,6 @@
 import { ISLAND_ACTIVITIES, activityById, initialActivityState, playIslandActivity, validateIslandActivityProgress } from './island-activities.js';
 import { ACTIVITY_VOICE_LINES } from './activity-voice-lines.js';
+import { activityCost, startingGuide, recordActivity, recordPractice } from './learning-growth.js';
 
 const ACTIVITY_JA_LINES = new Map(ACTIVITY_VOICE_LINES.filter((line) => line.lang === 'ja').map((line) => [line.id, line.text]));
 
@@ -50,12 +51,12 @@ const choice = (value, display = value) => ({ value: String(value), display: Str
 const moveAnswer = (options, step) => rotate(options, step % options.length, options.length);
 
 /** がめんに たよらない もんだいづくり。step は 0 から はじめる。 */
-export function makeIslandQuestion(kind, step = 0, level = 1, islandNumber = 2) {
+export function makeIslandQuestion(kind, step = 0, level = 1, islandNumber = 2, rangeLimit) {
   if (!Object.hasOwn(LABELS, kind)) throw new RangeError('しゅるいが ありません');
   if (!Number.isInteger(step) || step < 0 || ![1, 2].includes(level) || ![2, 3,4,5,6,7,8].includes(islandNumber)) throw new RangeError('だんかいが ちがいます');
-  const number = islandNumber>=4?(level===1?step%10+1:step%10+11):(level===1?step%5+1:step%5+6);
+  const number = islandNumber>=4?(level===1?step%(rangeLimit??10)+1:step%10+11):(level===1?step%5+1:step%5+6);
   if (['hira', 'upper', 'lower', 'color', 'shape', 'animal'].includes(kind)) {
-    const all = GROUPS[kind];
+    const all = GROUPS[kind].slice(0, rangeLimit);
     const range = level === 1 ? all.slice(0, Math.min(3, all.length))
       : kind === 'hira' && islandNumber === 2 ? all.slice(0, 5) : all;
     const targetIndex = step % range.length;
@@ -133,25 +134,32 @@ function activityTray(label, icon, target, actual) {
   return tray;
 }
 
-function activityHint(a, state) {
-  if (['pick','pattern','compare-place'].includes(a.type)) return `👉 ${a.answer}`;
+export function activityHint(a, state) {
+  if (a.type === 'observe') return state.observed ? '👀 どう なったかな？' : state.prediction ? '🧪 ためしてみよう' : '🤔 どうなるかな？';
+  if (a.type === 'festival') return a.steps[state.phase] ?? '🎉';
+  if (a.requiresShake && !state.phase) return '🌳 きを ゆらそう';
+  if (a.id === 'I08-Q01' && !state.picks.length) return '👧👦👧👦👧　🥖🥖🥖○○';
+  if (a.type === 'pick' || a.type === 'pattern') return state.retries >= 2 ? `👉 ${a.answer}` : a.sample ?? a.title;
+  if (a.type === 'compare-place') return '┃　　┃　▰ と ━━━━';
   if (a.type === 'compose') return `👉 ${a.solutions[0].join(' ＋ ')}`;
   if (a.type === 'sort' || a.type === 'sort-two') return `👉 ${a.target ?? a.targets.join(' ／ ')}`;
   if (a.type === 'deliver' && a.steps?.length === 3 && state.phase > 0) return `${a.icon.repeat(a.total - a.target)} → 🧺`;
-  if (a.type === 'collect' || a.type === 'deliver') return `${a.icon} ${state.picks.length}／${a.target}`;
-  if (a.type === 'combine') return `${a.icon.repeat(a.groups[0])} ＋ ${a.icon.repeat(a.groups[1])}`;
-  if (a.type === 'subtract') return `${a.icon.repeat(a.total)} から ${a.icon.repeat(a.take)} わたす`;
+  if (['collect','deliver','combine','subtract'].includes(a.type)) {
+    if (a.type === 'subtract' && state.phase) return `のこり ${a.icon.repeat(a.total-a.take)}`;
+    const left = (a.take ?? a.groups?.[1] ?? a.target) - state.picks.length;
+    if (left < 0) return `↩ ${a.icon} ${-left}こ もどそう`;
+    if (!left) return a.type === 'deliver' ? '📦 とどけよう' : '🍽️ たしかめよう';
+    return left > 5 ? `あと ${a.icon} ${left}こ` : `あと ${a.icon.repeat(left)}`;
+  }
   if (a.type === 'distribute') return `🧺 ${a.targets.map((n, i) => `${i+1}：${state.bins[i]}／${n}`).join('　')}`;
-  if (['path','sequence','shopping','festival'].includes(a.type)) return `👉 ${a.order[state.picks.length] ?? '✅'}`;
-  if (a.type === 'observe') return '🤔 → 🧪 → 👀';
+  if (['path','sequence','shopping'].includes(a.type)) return `👉 ${a.order[state.picks.length] ?? '✅'}`;
   if (a.type === 'arrange') return '🚶 まんなかを あける';
   if (a.type === 'map-path') return `🗺️ ${a.map.map((item,i) => a.routes[0].includes(i) ? item : '・').join(' ')}`;
-  if (a.type === 'festival') return `${a.plans.join('／')} → 🎁 → 👧👦👧 → ${a.reflections.join('／')}`;
   return a.sample ?? a.icon;
 }
 
 export class IslandLearning {
-  constructor({ ui, audio, voice, voiceEnabled = () => true, canOpen = () => true, onOpen, onClose, onCompleted, onActivityState, getProgress, saveProgress } = {}) {
+  constructor({ ui, audio, voice, voiceEnabled = () => true, canOpen = () => true, onOpen, onClose, onCompleted, onActivityState, getProgress, saveProgress, getSettings } = {}) {
     this.ui = ui;
     this.audio = audio;
     this.voice = voice;
@@ -162,6 +170,7 @@ export class IslandLearning {
     this.onCompleted = onCompleted;
     this.onActivityState = onActivityState;
     this.getProgress = getProgress;
+    this.getSettings = getSettings;
     this.saveProgress = saveProgress;
     this.progress = validateIslandActivityProgress(undefined);
     this.activity = null;
@@ -312,13 +321,18 @@ export class IslandLearning {
       card.append(grid);
     }
     for (const group of helpOnly ? [true] : [false, true]) {
-      const activities = ISLAND_ACTIVITIES.filter((a) => a.island === this.island && a.help === group);
+      const activities = ISLAND_ACTIVITIES.filter((a) => a.island === this.island && a.help === group)
+        .sort((a,b) => activityCost(this.progress, a.id) - activityCost(this.progress, b.id));
       if (!activities.length) continue;
       card.append(element('h3', '', group ? 'おてつだい' : 'えと ものの もんだい'));
       const grid = element('div', 'island-activity-menu');
       for (const activity of activities) {
         const done = this.progress.completed.includes(activity.id);
         const button = element('button', '', `${activity.icon} ${activity.title}${done ? ' ✓' : ''}`);
+        if (activity === activities[0] && activities.length > 1) {
+          button.className = 'island-pick';
+          button.append(element('span','island-pick-label','おすすめ'));
+        }
         button.type = 'button'; button.onclick = () => this.startActivity(activity.id);
         button.onfocus = () => {
           if (this.lastMenuFocusVoice?.id === activity.id) return;
@@ -342,8 +356,12 @@ export class IslandLearning {
     if (next.id === 'I08-H01' && next.prediction.startsWith('🎪')) decor.festivalPlan = 'picnic';
     if (next.id === 'I08-H01' && next.prediction.startsWith('🎵')) decor.festivalPlan = 'music';
     if (next.id === 'I08-Q02') decor.chairs = [...next.placed];
-    const copy = { version: 1, completed: [...this.progress.completed], current: next, decor };
+    const copy = { ...this.progress, completed: [...this.progress.completed], current: next, decor };
     if (completed && !copy.completed.includes(next.id)) copy.completed.push(next.id);
+    return this.commitProgress(completed ? recordActivity(copy, next) : copy);
+  }
+
+  commitProgress(copy) {
     try { if (this.saveProgress && this.saveProgress(copy) === false) return false; }
     catch { return false; }
     this.progress = copy;
@@ -355,8 +373,11 @@ export class IslandLearning {
     if (!this.opened || !activity || activity.island !== this.island) return false;
     this.stopSpeech(); this.voice?.stop?.();
     this.kind = null; this.question = null;
-    const next = resume && this.progress.current?.id === id ? this.progress.current : initialActivityState(id);
-    if (!resume && !this.saveActivity(next)) return false;
+    const continuing = resume && this.progress.current?.id === id;
+    const next = continuing ? this.progress.current : {
+      ...initialActivityState(id), guideStage:startingGuide(this.progress, id), retries:0, guided:false,
+    };
+    if (!continuing && !this.saveActivity(next)) return false;
     this.activity = activity; this.activityState = next;
     this.onActivityState?.({ id, state: next, decor: this.progress.decor });
     this.renderActivity();
@@ -370,17 +391,18 @@ export class IslandLearning {
     const activity = this.activity;
     const outcome = playIslandActivity(activity, this.activityState, action);
     if (outcome.result === 'retry') {
-      this.activityFeedback.textContent = 'だいじょうぶ。みほんを みて もういちど。';
+      // 試した駒は確定せず、やり直しの有無だけを再開時にも引き継ぐ。
+      const retry = {...this.activityState, retries:Math.min(2, (this.activityState.retries ?? 0) + 1)};
+      if (!this.saveActivity(retry)) return this.saveError(this.activityFeedback);
+      this.activityState = retry;
+      this.activityFeedback.textContent = activityHint(activity, retry);
       this.worldPresenter?.feedback?.(this.activityFeedback.textContent);
       this.speakActivityLine('activity-retry');
       return false;
     }
     if (outcome.result === 'invalid') return false;
-    if (!this.saveActivity(outcome.state, outcome.result === 'done')) {
-      this.activityFeedback.textContent = 'きろくできませんでした。もういちど おしてね。';
-      this.worldPresenter?.feedback?.(this.activityFeedback.textContent);
-      return false;
-    }
+    if (action.type === 'guide' && action.stage < 2) outcome.state.guided = true;
+    if (!this.saveActivity(outcome.state, outcome.result === 'done')) return this.saveError(this.activityFeedback);
     this.activityState = outcome.state;
     this.onActivityState?.({ id: activity.id, state: outcome.state, decor: this.progress.decor });
     if (!this.opened || this.activity !== activity) return true;
@@ -394,12 +416,18 @@ export class IslandLearning {
     return true;
   }
 
+  saveError(node) {
+    node.textContent = 'きろくできませんでした。もういちど おしてね。';
+    this.worldPresenter?.feedback?.(node.textContent);
+    return false;
+  }
+
   renderActivity() {
     const a = this.activity; const state = this.activityState;
     if (!a || !state || !this.opened) return;
     if (this.worldPresenter) {
       this.activityFeedback = {textContent:''};
-      this.worldPresenter.show(a, state);
+      this.worldPresenter.show(a, state, activityHint(a, state));
       this.worldView();
       return;
     }
@@ -570,19 +598,24 @@ export class IslandLearning {
     this.synth.speak(utterance); return true;
   }
 
-  start(kind, level = 1) {
-    if (!this.opened || ![1, 2].includes(level) || !(MENUS[this.island]??[]).some((section) => section.kinds.includes(kind))) return false;
+  start(kind, level) {
+    if (!this.opened || ![undefined, 1, 2].includes(level) || !(MENUS[this.island]??[]).some((section) => section.kinds.includes(kind))) return false;
     if (kind==='count' && [2,3].includes(this.island) && this.onSchool) return this.onSchool();
     this.stopSpeech();
     this.kind = kind;
-    this.level = level;
+    const fixed = kind === 'hira' ? this.getSettings?.()?.domains.language.level : null;
+    this.locked = fixed != null;
+    this.manual = this.locked || level !== undefined;
+    this.practiceLevel = fixed ?? this.progress.practice?.[kind]?.level ?? 0;
+    this.level = !this.locked && level !== undefined ? level : this.practiceLevel >= (kind === 'count' ? 2 : 1) ? 2 : 1;
     this.step = 0;
     this.showQuestion();
     return true;
   }
 
   setLevel(level) {
-    if (!this.opened || !this.kind || ![1, 2].includes(level)) return false;
+    if (!this.opened || !this.kind || this.locked || ![1, 2].includes(level)) return false;
+    this.manual = true;
     this.level = level;
     this.step = 0;
     this.showQuestion();
@@ -592,10 +625,13 @@ export class IslandLearning {
   showQuestion() {
     if (!this.opened || !this.kind) return;
     this.stopSpeech();
-    this.question = makeIslandQuestion(this.kind, this.step, this.level, this.island);
+    const limit = this.kind === 'hira' && (!this.manual || this.locked) ? [3,5,15][this.practiceLevel]
+      : this.kind === 'count' && !this.manual && this.practiceLevel === 0 ? 5 : undefined;
+    this.question = makeIslandQuestion(this.kind, this.step, this.level, this.island, limit);
+    this.retries = 0;
     this.solved = false;
     if (this.worldPresenter) {
-      this.worldPresenter.onLevel = level => this.setLevel(level);
+      this.worldPresenter.onLevel = this.locked ? null : level => this.setLevel(level);
       this.feedback = {textContent:''};
       this.next = {classList:{remove(){}}};
       this.worldPresenter.showQuestion(this.question, {
@@ -610,7 +646,7 @@ export class IslandLearning {
     const back = element('button', '', '← あそびを えらぶ');
     back.type = 'button'; back.onclick = () => this.renderMenu();
     const level = element('div', 'island-learning-level');
-    for (const n of [1, 2]) {
+    for (const n of this.locked ? [] : [1, 2]) {
       const button = element('button', n === this.level ? 'active' : '', n === 1 ? 'やさしい' : 'ちょうせん');
       button.type = 'button'; button.setAttribute('aria-pressed', String(n === this.level));
       button.onclick = () => this.setLevel(n);
@@ -628,6 +664,7 @@ export class IslandLearning {
       card.append(sound);
     }
     const options = element('div', 'island-learning-options');
+    this.optionButtons = options;
     this.question.options.forEach(({ value, display }) => {
       const button = element('button', '', display);
       button.type = 'button'; button.onclick = () => this.answer(value);
@@ -646,10 +683,22 @@ export class IslandLearning {
   answer(value) {
     if (!this.opened || !this.question || this.solved) return false;
     if (!isIslandAnswerCorrect(this.question, value)) {
+      this.retries++;
+      const choices = this.question.options;
+      if (this.retries >= 2 && choices.length > 2) {
+        const index = choices.findIndex(option => option.value === String(value));
+        if (index >= 0) {
+          choices.splice(index, 1);
+          if (this.worldPresenter) this.worldPresenter.rebuild?.();
+          else this.optionButtons.children[index].hidden = true;
+        }
+      }
       this.feedback.textContent = 'もういちど えらんでね';
       this.worldPresenter?.feedback?.(this.feedback.textContent);
       return false;
     }
+    const copy = recordPractice(this.progress, this.kind, this.practiceLevel, this.question.target, this.retries, this.manual);
+    if (!this.commitProgress(copy)) return this.saveError(this.feedback);
     this.solved = true;
     this.feedback.textContent = this.kind === 'word' ? `せいかい！ ${this.question.sample}` : 'せいかい！';
     this.worldPresenter?.feedback?.(this.feedback.textContent);

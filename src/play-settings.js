@@ -1,6 +1,6 @@
 import { adaptiveLevel } from './adaptive-play.js';
 export const SETTING_DOMAINS = {
-  color:{label:'色',levels:4},shape:{label:'形',levels:2},count:{label:'数',levels:4},language:{label:'言葉（難しさはひらがな）',levels:3},
+  color:{label:'色',levels:4},shape:{label:'形',levels:2},count:{label:'数',levels:4},language:{label:'言葉',levels:3},
 };
 const domainOf={color:'color',shape:'shape',count:'count',animal:'language',moji:'language'};
 const object=x=>x!==null && typeof x==='object' && !Array.isArray(x);

@@ -1,5 +1,5 @@
 // オフラインでも あそべるように ファイルを キャッシュする
-const VERSION = 'kirakira-v68-island-play';
+const VERSION = 'kirakira-v69-learning';
 const ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,8 @@ const ASSETS = [
   './src/render-budget.js',
   './src/island-rules.js',
   './src/island-learning.js',
+  './src/activity-path.js',
+  './src/learning-growth.js',
   './src/world-activity.js',
   './src/world-activity.css',
   './src/growth-controls.js',
