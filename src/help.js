@@ -79,9 +79,12 @@ export class Help {
     this.player.vel.x = this.player.vel.z = 0;
     this.render();
     this.ui.setStars(this.save.stars);
-    if (action === 'deliver' && before.help.stage === 'deliver') {
+    // おれいの がめんを とじたら、ひよこが かけよる。
+    if (action === 'free' && before.help?.stage === 'done') {
       this.host.hop = 1;
       this.host.greeting = .9;
+    }
+    if (action === 'deliver' && before.help.stage === 'deliver') {
       this.audio.fanfare();
       this.player.celebrate();
       this.effects.confetti(this.player.pos);

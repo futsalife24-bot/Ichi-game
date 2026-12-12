@@ -81,6 +81,10 @@ body #questIcon .emoji, body #questIcon .moji { font-size: 32px; }
 body #questText { font-size: 17px; white-space: normal; }
 body #questProgress .slot { font-size: 20px; }
 body #questProgress { flex-wrap: wrap; }
+body #hud:has(#questCard:not(.hidden)) #placeLabel { display:none; }
+body #hud:is(.help-focus,.adventure-focus) #questCard { transform:none; animation:none; }
+body #hud.help-focus #subtitle { max-width:min(48vw,calc(100vw - 356px)); }
+body #panelTabs .tab { min-height:44px; min-width:44px; font-size:clamp(14px,3.4vh,19px); }
 #hud .earned-star { position:absolute; left:50%; top:58%; margin:-20px; width:40px; height:40px; text-align:center; font-size:34px; line-height:40px; pointer-events:none; z-index:14; }
 body #hud.help-focus #helpActions { top:calc(70px + var(--safe-t)); bottom:auto; gap:8px; }
 body #helpActions button { min-height:44px; font-size:14px; padding:7px 10px; }
@@ -107,6 +111,21 @@ body .learning-invitation-choices button:last-of-type { background:var(--island-
 }
 @media (orientation:portrait) { .learning-invitation-choices {grid-auto-flow:row;} }
 body .world-activity-hud { border-color: var(--island-accent); background: var(--island-paper); color: var(--island-ink); box-shadow: var(--control-shadow); }
+body:has(.world-activity-hud:not([hidden])) :is(#pills,#sideBtns,#developerTools) {visibility:hidden;}
+body:has(.world-activity-hud:not([hidden]) .world-activity-help[open]) #subtitle {visibility:hidden;}
+body .world-activity-hud { max-height:none; }
+body .world-activity-help { position:static; }
+body .world-activity-help:not([open]) .world-activity-help-body { display:none; }
+body .world-activity-help-body {
+  left:50%; right:auto; transform:translateX(-50%);
+  width:min(52vw,360px); max-height:min(48dvh,calc(100dvh - 100% - 32px - var(--safe-t) - var(--safe-b)));
+}
+@media (max-width:700px) {
+  body .world-activity-hud {width:min(380px,calc(100vw - 232px - var(--safe-l) - var(--safe-r)));}
+  body:has(.world-activity-hud:not([hidden])) #settings {left:calc(12px + var(--safe-l)); pointer-events:none;}
+  body:has(.world-activity-hud:not([hidden])) #settings button {pointer-events:auto;}
+  body:has(.world-activity-hud:not([hidden])) #btnHome {margin-left:auto;}
+}
 body:has(.world-activity-hud:not([hidden])) #subtitle { top: auto; bottom: 20px; }
 body .island-learning-card { border-color: var(--island-accent); background: var(--island-paper); font-family: var(--font); }
 body .island-learning button { font-family: var(--font); min-height: 44px; }

@@ -75,18 +75,20 @@ function inspect(){
   if(!doc)return{状態:'ゲームの読み込み待ち'};
   const viewport={width:doc.defaultView.innerWidth,height:doc.defaultView.innerHeight};
   const scope=[...doc.querySelectorAll('[aria-modal="true"], #panel')].find(el=>el.getClientRects().length) || doc;
-  const controls=[...scope.querySelectorAll('button, [role="button"], #joyZone, #pills .pill, #placeLabel, #subtitle.show')].filter(element=>{
-    if(element.closest('#developerPanel'))return false;
+  const controls=[...scope.querySelectorAll('button, summary, [role="button"], #joyZone, #pills .pill, #placeLabel, #subtitle.show, .world-activity-heading, .world-activity-feedback')].filter(element=>{
+    if(element.closest('#developerPanel, details:not([open]) .world-activity-help-body'))return false;
     const rect=element.getBoundingClientRect(),style=doc.defaultView.getComputedStyle(element);
     return rect.width>0&&rect.height>0&&style.visibility!=='hidden'&&style.opacity!=='0';
   }).map(element=>({
     名前:element.getAttribute('aria-label')||element.textContent?.trim().slice(0,24)||element.id||element.tagName,
-    id:element.id||null,rect:element.getBoundingClientRect(),操作:element.matches('button, [role="button"], #joyZone'),
+    id:element.id||null,rect:element.getBoundingClientRect(),操作:element.matches('button, summary, [role="button"], #joyZone'),
+    一覧内:Boolean(element.closest('#panel:not(.island-picker):not(.bag-picker) #panelGrid, .world-activity-help-body')),
   }));
   const small=controls.filter(item=>item.操作&&(item.rect.width<44||item.rect.height<44))
     .map(item=>({名前:item.名前,id:item.id,矩形:rectData(item.rect)}));
-  const outside=controls.filter(item=>item.rect.left<0||item.rect.top<0||
-    item.rect.right>viewport.width||item.rect.bottom>viewport.height)
+  // ずかん・きせかえ・補助の一覧は上下にスクロールできる。横にはみ出す場合は引き続き報告。
+  const outside=controls.filter(item=>item.rect.left<0||item.rect.right>viewport.width||
+    !item.一覧内 && (item.rect.top<0||item.rect.bottom>viewport.height))
     .map(item=>({名前:item.名前,id:item.id,矩形:rectData(item.rect)}));
   const overlap=[];
   for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
@@ -153,7 +155,29 @@ document.querySelector('#sweep').onclick=async()=>{
       }
       await waitFor(()=>visible('#btnIslands')&&!visible('#harborErrandsPanel'),'散歩');
       await check('第'+selectedIsland+'島');
-      if(i===0 && visible('#helpQuiz')){
+      if(i===0){
+        for(const [index,label] of ['図鑑','着せ替え'].entries()){
+          find('#btnBag').click();
+          await waitFor(()=>visible('.bag-picker .card'),'リュック');
+          if(index===0)await check('リュック');
+          find('#panelGrid').children[index].click();
+          await waitFor(()=>visible('#panelTabs .tab'),label);
+          await check(label);
+          find('#panelClose').click();
+        }
+        find('#helpReturn').click();
+        await waitFor(()=>visible('#helpAccept'),'お手伝いの開始');
+        find('#helpAccept').click();
+        await check('第一島の収集');
+        for(let n=1;n<=2;n++){
+          find('#growthControls button:last-child').click();
+          await waitFor(()=>game().help.state.collected.length===n,'りんごの収集');
+        }
+        await check('第一島の配達');
+        find('#growthControls button:last-child').click();
+        await waitFor(()=>visible('#helpAgain'),'配達完了');
+        find('#helpFree').click();
+        await waitFor(()=>visible('#helpQuiz'),'自由遊び');
         find('#helpQuiz').click();
         await waitFor(()=>visible('#btnQuestHint'),'ヒント');
         await check('第一島の探索');
@@ -162,6 +186,11 @@ document.querySelector('#sweep').onclick=async()=>{
         await check('中断');
         find('#timeContinue').click();
         await waitFor(()=>visible('#btnQuestHint'),'再開');
+      }
+      if(i===1){
+        const start=game().player.pos.y;
+        find('#btnJump').dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{bubbles:true}));
+        await waitFor(()=>game().player.pos.y>start+.1,'ジャンプ');
       }
       if(i>=2){
         // 開発用の一時データで住民のそばへ移動し、画面の選択肢から実物活動へ入る。
@@ -177,6 +206,10 @@ document.querySelector('#sweep').onclick=async()=>{
         await check('第'+selectedIsland+'島の会話');
         find('.learning-invitation-choices button:last-child').click();
         await waitFor(()=>visible('.world-activity-hud')&&game().learning.worldActive,'実物活動');
+        await check('第'+selectedIsland+'島の活動');
+        if(!find('.world-activity-help').open)find('.world-activity-help summary').click();
+        await waitFor(()=>visible('.world-activity-help-body'),'活動の補助');
+        await check('第'+selectedIsland+'島の補助');
         const quit=[...frame.contentDocument.querySelectorAll('.world-activity-hud button')].find(el=>el.textContent==='やめる');
         quit.click();
         await waitFor(()=>visible('#btnIslands'),'活動からの復帰');
