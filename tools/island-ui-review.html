@@ -123,6 +123,12 @@ document.querySelector('#sweep').onclick=async()=>{
       sizes.value=option.value;setSize();
       status.textContent=label+' '+sizes.value+' を確認中';
       await delay(350);
+      // おだいの はいりぐちの うごきが おわってから、ふだんの おきばを はかる。
+      const card=find('#questCard');
+      if(card?.getClientRects().length){
+        const entering=card.getAnimations().filter(animation=>animation.playState==='running'&&Number.isFinite(animation.effect.getComputedTiming().endTime));
+        await Promise.all(entering.map(animation=>animation.finished.catch(()=>{})));
+      }
       await new Promise(resolve=>frame.contentWindow.requestAnimationFrame(resolve));
       const result=inspect();
       const grid=find('#panelGrid');

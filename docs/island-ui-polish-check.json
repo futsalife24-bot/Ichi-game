@@ -1,17 +1,16 @@
 {
-  "date": "2026-11-10",
-  "status": "実装・自動検査済み、再開時の配置修正と全島の実画面確認待ち",
+  "date": "2026-12-12",
+  "status": "全８島の164画面の表示・操作検証を完了、実機性能は未評価",
   "branch": "codex/island-ui-lightweight-polish",
   "base": "d9a345a3061eb22fd3ee6fb22efcd1279125c56a",
   "tests": {
-    "log": "output/island-polish-tests-final.log",
-    "total": 446,
-    "sha256": "C492CFFA16136469AFEFBA14F42B7B888EB51945E2695F1913C9BCDE5050C96E",
+    "log": "output/ui-dec12-05.log",
+    "pass": 450,
     "fail": 0,
     "skipped": 0,
     "cancelled": 0,
-    "pass": 446,
-    "scope": "先行実装c7af8e9の全件検査。再開時のCSS・キャッシュ修正前"
+    "sha256": "AFA8FF6AB8F8FAF2547A50BD72F2FC9A1BC41669412BB03D585FCF24F0251458",
+    "scope": "12月12日の本体修正後。以後は配置・記録と検証ページのみ"
   },
   "voiceClips": 843,
   "islandPacks": 8,
@@ -23,51 +22,89 @@
   },
   "newMediaFiles": 0,
   "browserVerified": [
-    "変更前第一島844x390",
-    "変更後第一島844x390の画面",
-    "第一島の移動補助と風船取得、星20から21",
-    "第二島への渡航と星21保持"
+    "専用タブのURL・本文・再読取り・画像・操作後の接続維持",
+    "41場面×4サイズ=164画面、要確認０件",
+    "第一島の収集・配達・探索・中断復帰",
+    "第二島ジャンプ",
+    "第三〜八島の会話・実物活動・補助展開・終了後復帰",
+    "実行時エラー０件",
+    "最終viewport解除"
   ],
   "browserUnverified": [
-    "再開時の配置修正後の実画面",
-    "最終版の全島・全サイズ表示と操作",
-    "FPS",
-    "実スマートフォンとセーフエリア",
-    "最終viewport解除",
-    "ブラウザー接続の恒久復旧"
+    "実スマートフォンの性能・電池・セーフエリア",
+    "全活動の徒歩完走",
+    "本人・子どもの体験評価",
+    "停止を含む第六島の描画間隔の原因",
+    "長期のブラウザー接続安定性"
   ],
   "files": [
     {
       "path": "index.html",
-      "sha256": "C0929EB6A0C2F1A6BC9D7763E9D5DF384860EE159E1C5564240E33735CD0DCBD"
+      "sha256": "112B5CFE1EC9AC853AF792D774A646D70970BC9EBD2AD803DFBDC9426ED0F7BD"
     },
     {
-      "path": "src/island-polish.css",
-      "sha256": "191F7B6CF2BC36572C29E8E50605B13CCAA406EA62115087968D919ABA639AE2"
+      "path": "src/animals.js",
+      "sha256": "F4E82F382E887D00CE12D552CF053EE7266DC79C864C88110F7D1905CE2E4D97"
     },
     {
-      "path": "src/island-presentation.js",
-      "sha256": "A9933D10DC93677666BDF02AD053F4CF143EF29CE62C4D5A178B30784647B472"
+      "path": "src/concept-camera.js",
+      "sha256": "BD76423C5402CE48FA682F9199996B83712C4E49C172A8E91992FC355BC95BFB"
     },
     {
-      "path": "src/main.js",
-      "sha256": "89449D7577CF59567FE50370E38F75F8F86DBD3EB696D54F96F3DE0DF45494FB"
+      "path": "src/concept-gardens.js",
+      "sha256": "143EBEA2F9F24E267674B8B5CF1F7F7B4EE08D0E4C83240D32F1D2A8CBC22A08"
     },
     {
-      "path": "src/ui.js",
-      "sha256": "FA4F4A3837B46C566DADE426E02B91DC6D56FDF86BAA3C1A79B41D5056AA2CBA"
+      "path": "src/growth-controls.js",
+      "sha256": "C4B39793E1BED71A41AA269E7495CA45FFACB20F26D71AC83600BDD09F7FA147"
+    },
+    {
+      "path": "src/harbor-errands.js",
+      "sha256": "C844624469EA2F7D24A9FC5CDFA94FF8EBC35A036B9C2EAEC3427260C0A12590"
+    },
+    {
+      "path": "src/help.js",
+      "sha256": "E2D9589266F4004EF23C79384114BC84D2CF373E990EBEE2AA1AA3FD7C3743E9"
     },
     {
       "path": "src/input.js",
       "sha256": "0413550FF560B0D29B3259016491435B40D7826EA8B5F986738FA3C38C6B6E43"
     },
     {
-      "path": "src/world.js",
-      "sha256": "0BF7EBB77F539A685A07DE02D09AD22D7C7F6ABC3AD45F54B3E780A9BD86E224"
+      "path": "src/island-polish.css",
+      "sha256": "2CB4A82DE99E818FEB608D0F7500614784FEA236E313503EA80A3F2CA4C8F211"
     },
     {
-      "path": "src/concept-camera.js",
-      "sha256": "BD76423C5402CE48FA682F9199996B83712C4E49C172A8E91992FC355BC95BFB"
+      "path": "src/island-presentation.js",
+      "sha256": "A565B40D6F6F3244CE25092DD86BF0B0FBB978778D999D1064595EE03D9BBDEC"
+    },
+    {
+      "path": "src/learning-invitation.css",
+      "sha256": "E5FA1AAF1FBE1157D057B3249E04D5D00AD327D3147BF173D9BAF1592C8E180F"
+    },
+    {
+      "path": "src/learning-invitation.js",
+      "sha256": "7DAE3FB16B212BE7E068C9204ECE118C7AE45FEAC1628ACB7129C5C3700C0772"
+    },
+    {
+      "path": "src/main.js",
+      "sha256": "8EC4B1D41909E55A42A9729963B520208798AE46EC0F0882ACFB19B9BCB5A965"
+    },
+    {
+      "path": "src/play-controls.js",
+      "sha256": "2D37354168A21DA03B11CB8F20388BBCAAD33009C707C52C16D2359BE61EC4FB"
+    },
+    {
+      "path": "src/quests.js",
+      "sha256": "CCC2B4A535306C9E878B4DB03B584CA8CB509709577680FAAC2E26900E1C9FC7"
+    },
+    {
+      "path": "src/ui.js",
+      "sha256": "E506818A72EBD8137698E9ACBDE09A754FBF93F93CD14A93FE334FC5B7EE892F"
+    },
+    {
+      "path": "src/world.js",
+      "sha256": "0BF7EBB77F539A685A07DE02D09AD22D7C7F6ABC3AD45F54B3E780A9BD86E224"
     },
     {
       "path": "style.css",
@@ -75,11 +112,7 @@
     },
     {
       "path": "sw.js",
-      "sha256": "3C3262217F36087FDD994315418002EB3F7CEF4106206E5388ACDA4EE7E98A59"
-    },
-    {
-      "path": "tools/input.test.mjs",
-      "sha256": "27D906114E7C11A14DF88DCDD418D2E1ED6ABC003E820722DFE4AA078BA0DC87"
+      "sha256": "C2F7F2BCBDC1483881376E8736DE36863341E90D52B3545B1FED277BAEEEB39C"
     },
     {
       "path": "tools/concept-camera.test.mjs",
@@ -90,24 +123,48 @@
       "sha256": "65A3346723DC80AADB6BEE0167A1740165C1B9B32AD8F4E476DB473932474D21"
     },
     {
+      "path": "tools/harbor-errands.test.mjs",
+      "sha256": "FB0337265861598D5D2F11617C504B772C110BBBDD7C2AB027AE8874BF433645"
+    },
+    {
       "path": "tools/help-integration.test.mjs",
-      "sha256": "723D6704D701630F67ACC9CBCABE16BB9B7D85BB8755C2513971E497A1269643"
+      "sha256": "65361FE12E7165762272DF28E583B841E3DF2C2F5592A8481FFACA12119DD87E"
+    },
+    {
+      "path": "tools/input.test.mjs",
+      "sha256": "27D906114E7C11A14DF88DCDD418D2E1ED6ABC003E820722DFE4AA078BA0DC87"
+    },
+    {
+      "path": "tools/island-learning.test.mjs",
+      "sha256": "C84BE68C7516D2A399D643821B41960148E0C2D6B9946560A94C5F5D43CC4F90"
+    },
+    {
+      "path": "tools/island-ui-review.html",
+      "sha256": "E0FE6D04F4588B7111B8C75A44DFA5BD70CCFD6602BB8A0AA089753FE6525047"
+    },
+    {
+      "path": "tools/learning-invitation-main.test.mjs",
+      "sha256": "3485FA3CE736F34CE855B51B96AC2A0D4D56C867CB35A8ABC0DAE3D2FCC5874E"
+    },
+    {
+      "path": "tools/play-controls.test.mjs",
+      "sha256": "95123B47B6D32A0DF3019C3BD7C69A333A023976C12099EB4D1927D1AF965CF6"
     },
     {
       "path": "tools/play-time.test.mjs",
-      "sha256": "153412FF9C7AF8B083B11A056CFB3D617D7A23CB1CEA68B24CC9A9135768C30D"
+      "sha256": "EF21D9DD38EEC32778C18CA03BB2FB8581B82C53F962858656F87D5D8CEC2BFE"
     },
     {
-      "path": "tools/sw.test.mjs",
-      "sha256": "0F7012678E81E40A34ED9218EAB3A62B12BAB465EFB33CCBA108822BCA9D9148"
+      "path": "tools/render-budget.test.mjs",
+      "sha256": "440697038AF802568A3FBA55C28241963BC3ACEF0549606F392A2B9D148E302F"
     },
     {
       "path": "tools/serve.mjs",
       "sha256": "67B5002CEDCB178AD90D6C75E5074318594F073D1051BC3681B25A953C6EA577"
     },
     {
-      "path": "tools/island-ui-review.html",
-      "sha256": "60E975FF127B08F9B87806238B5E2964D86BA0D0B7D911DD39F9A7A426BB7B7D"
+      "path": "tools/sw.test.mjs",
+      "sha256": "DF3DCD8E83816423C925EC62AB364E31F235438C1F0CBFEDADEC2684CCAE50F9"
     }
   ],
   "resumeTests": {
@@ -118,16 +175,181 @@
     "skipped": 0,
     "sha256": "6A471DAB7DAA4B1ED7098287297C5BED710BBA4E1D186A7373F7FEBC0C12E901"
   },
-  "browserBlockers": [
-    "デバッガー切断",
-    "Windowsで対象URLを安全に確認できず操作停止",
-    "再開後の既存タブ取得と新規検証タブ作成でタイムアウト・カーネルリセット"
-  ],
+  "browserBlockers": [],
   "reviewPage": {
     "path": "tools/island-ui-review.html",
     "syntax": "成功",
-    "http": 200,
-    "ui": "未確認",
-    "measurements": []
-  }
+    "ui": "164画面、要確認０件",
+    "sweep": "docs/island-ui-polish-proof/sweep.txt",
+    "measurements": [
+      {
+        "計測名": "現行",
+        "島": 6,
+        "画面": "844x390",
+        "場所": "learning-6",
+        "開始時の位置": [
+          0,
+          0.65,
+          4
+        ],
+        "終了時の場所": "learning-6",
+        "終了時の位置": [
+          0,
+          0.65,
+          4
+        ],
+        "条件一致": true,
+        "開始時の画面実寸": "844x390",
+        "終了時の画面実寸": "844x390",
+        "経過秒": 8.02,
+        "フレーム数": 28,
+        "推定FPS": 3.5,
+        "フレーム間隔p50ms": 16.9,
+        "フレーム間隔p95ms": 1016.5,
+        "描画情報": {
+          "開始": {
+            "ratio": 1.0000000298023224,
+            "width": 844,
+            "height": 390,
+            "calls": 270,
+            "triangles": 3077620
+          },
+          "終了": {
+            "ratio": 1.0000000298023224,
+            "width": 844,
+            "height": 390,
+            "calls": 270,
+            "triangles": 3077620
+          }
+        },
+        "操作": {
+          "表示中の操作数": 12,
+          "44px未満": [],
+          "画面外にはみ出す操作": [],
+          "画面外にはみ出す件数": 0,
+          "操作同士の重なり": []
+        },
+        "注意": "実ゲームのブラウザー表示間隔を計測。実端末のGPU処理時間や消費電力ではありません。"
+      },
+      {
+        "計測名": "現行",
+        "島": 6,
+        "画面": "844x390",
+        "場所": "learning-6",
+        "開始時の位置": [
+          0,
+          0.65,
+          4
+        ],
+        "終了時の場所": "learning-6",
+        "終了時の位置": [
+          0,
+          0.65,
+          4
+        ],
+        "条件一致": true,
+        "開始時の画面実寸": "844x390",
+        "終了時の画面実寸": "844x390",
+        "経過秒": 8.35,
+        "フレーム数": 19,
+        "推定FPS": 2.3,
+        "フレーム間隔p50ms": 33.2,
+        "フレーム間隔p95ms": 1016.8,
+        "描画情報": {
+          "開始": {
+            "ratio": 1.0000000298023224,
+            "width": 844,
+            "height": 390,
+            "calls": 269,
+            "triangles": 3077452
+          },
+          "終了": {
+            "ratio": 1.0000000298023224,
+            "width": 844,
+            "height": 390,
+            "calls": 270,
+            "triangles": 3077620
+          }
+        },
+        "操作": {
+          "表示中の操作数": 12,
+          "44px未満": [],
+          "画面外にはみ出す操作": [],
+          "画面外にはみ出す件数": 0,
+          "操作同士の重なり": []
+        },
+        "注意": "実ゲームのブラウザー表示間隔を計測。実端末のGPU処理時間や消費電力ではありません。"
+      }
+    ],
+    "note": "測定には約１秒の停止を含む。性能合格や改善率の根拠にはしない"
+  },
+  "historicalChecks": {
+    "date": "2026-11-10",
+    "tests": {
+      "log": "output/island-polish-tests-final.log",
+      "total": 446,
+      "sha256": "C492CFFA16136469AFEFBA14F42B7B888EB51945E2695F1913C9BCDE5050C96E",
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "pass": 446,
+      "scope": "先行実装c7af8e9の全件検査。再開時のCSS・キャッシュ修正前"
+    },
+    "resumeTests": {
+      "log": "output/island-polish-resume-tests.log",
+      "pass": 14,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "sha256": "6A471DAB7DAA4B1ED7098287297C5BED710BBA4E1D186A7373F7FEBC0C12E901"
+    },
+    "browserBlockers": [
+      "デバッガー切断",
+      "Windowsで対象URLを安全に確認できず操作停止",
+      "再開後の既存タブ取得と新規検証タブ作成でタイムアウト・カーネルリセット"
+    ]
+  },
+  "implementationHead": "e19f17b264ec6e743d856cd2665b8eaa7b0de808",
+  "proof": [
+    {
+      "path": "docs/island-ui-polish-proof/01-review.jpg",
+      "sha256": "105E37CCD331404A995EAE008DAC1A96F8DEF2BA8D2491AEE2273A34005C05D6"
+    },
+    {
+      "path": "docs/island-ui-polish-proof/02-review.jpg",
+      "sha256": "9E5A65B3567F01AAEFEC1D2C6F06AF5A3E2E1C3FE208C7BB73F9D3DCDFAF864C"
+    },
+    {
+      "path": "docs/island-ui-polish-proof/04-review.jpg",
+      "sha256": "1CD4711048CBCD72C0E3A8BB1F8C09888B7676916D4B7DF8453D5EDE0141794E"
+    },
+    {
+      "path": "docs/island-ui-polish-proof/05-review.jpg",
+      "sha256": "9B97819A43F00953CE3B24C2FF8608F98CC844DFF7F2F054DDB99DF7E01E5E33"
+    },
+    {
+      "path": "docs/island-ui-polish-proof/06-review.jpg",
+      "sha256": "2A8D2D4F37E242B30F34B40B63685B4ABCB3D0AA3CF26372723CA48FD930901D"
+    },
+    {
+      "path": "docs/island-ui-polish-proof/08-island-picker.jpg",
+      "sha256": "7321A36B0C418F22C5EF7FD657C0D081B415BF8333B81EB5B885CA3973CC5D7F"
+    },
+    {
+      "path": "docs/island-ui-polish-proof/console-errors.json",
+      "sha256": "4F53CDA18C2BAA0C0354BB5F9A3ECBE5ED12AB4D8E11BA873C2F11161202B945"
+    },
+    {
+      "path": "docs/island-ui-polish-proof/index.html",
+      "sha256": "3B0EC7EBAFF459039A89D12E0AD9775988093DA5CFACE92CAD01911E4D8795BD"
+    },
+    {
+      "path": "docs/island-ui-polish-proof/measurements.json",
+      "sha256": "FE24B97950FE1809CADF5BE3E22CE03133DB56C931D6FA796881A6A3F7278BD0"
+    },
+    {
+      "path": "docs/island-ui-polish-proof/sweep.txt",
+      "sha256": "0EEBBEC9024DE1EAA62A047E8724CC94BF297A650810FC3F027245701044278D"
+    }
+  ]
 }
