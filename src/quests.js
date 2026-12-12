@@ -361,6 +361,7 @@ export class QuestManager {
     if (q.type === 'color') this.voice.say(L.colorWrong(it.data, q.target));
     else if (q.type === 'shape') this.voice.say(L.shapeWrong(it.data, q.target));
     else if (q.type === 'moji') this.voice.say(L.mojiWrong(it.data));
+    if (this.starter) this.ui.encourage?.();
   }
 
   /** どうぶつに あった とき（animals から よばれる） */

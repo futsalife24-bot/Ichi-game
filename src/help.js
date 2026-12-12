@@ -80,6 +80,8 @@ export class Help {
     this.render();
     this.ui.setStars(this.save.stars);
     if (action === 'deliver' && before.help.stage === 'deliver') {
+      this.host.hop = 1;
+      this.host.greeting = .9;
       this.audio.fanfare();
       this.player.celebrate();
       this.effects.confetti(this.player.pos);

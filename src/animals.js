@@ -79,7 +79,13 @@ export class Animals {
       }
       a.pos.y = this.world.groundAt(a.pos.x, a.pos.z);
       const m = a.model;
-      m.root.position.set(a.pos.x, a.pos.y + hopY, a.pos.z);
+      // おとどけの あとは、まっていた ばしょから すこし かけよって もどる。
+      let greet=0;
+      if (a.greeting>0) {
+        a.greeting=Math.max(0,a.greeting-dt);
+        if(a.anchor && player) greet=Math.min(.65,dp*.5)*Math.sin(Math.PI*a.greeting/.9);
+      }
+      m.root.position.set(a.pos.x+Math.sin(a.yaw)*greet, a.pos.y + hopY, a.pos.z+Math.cos(a.yaw)*greet);
       m.root.rotation.y = a.yaw;
 
       a.phase += dt * (3 + moving * 8);

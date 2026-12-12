@@ -24,14 +24,19 @@
   </select></label>
   <button id="start">ゲームを開始</button>
   <button id="inspect">操作ボタンを確認</button>
+  <button id="sweep">全島を4サイズで確認</button>
   <label>計測名 <input id="label" value="現行" aria-label="計測名"></label>
   <button id="measure">8秒間を計測</button>
 </nav>
 <iframe id="game" title="確認用の実ゲーム" src="../?dev=all&amp;month=4"></iframe>
 <p><a href="./world-play-review.html">実物活動の開始・停止・歩行確認</a>は既存の検証ページで行えます。</p>
 <pre id="status" aria-live="polite">ゲームを読み込んでいます。</pre>
+<pre id="checks" hidden></pre>
 <pre id="records" aria-label="計測記録">計測記録はまだありません。</pre>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
 <script type="module">
+import {INVITATION_WORLD_PLACES} from '../src/learning-invitation-world.js';
+import {Vector3} from 'three';
 const frame=document.querySelector('#game');
 const status=document.querySelector('#status');
 const records=document.querySelector('#records');
@@ -69,16 +74,16 @@ function inspect(){
   const doc=frame.contentDocument;
   if(!doc)return{状態:'ゲームの読み込み待ち'};
   const viewport={width:doc.defaultView.innerWidth,height:doc.defaultView.innerHeight};
-  const controls=[...doc.querySelectorAll('button, [role="button"], #joyZone')].filter(element=>{
-    if(element.closest('#developerTools, #developerPanel'))return false;
+  const scope=[...doc.querySelectorAll('[aria-modal="true"], #panel')].find(el=>el.getClientRects().length) || doc;
+  const controls=[...scope.querySelectorAll('button, [role="button"], #joyZone, #pills .pill, #placeLabel, #subtitle.show')].filter(element=>{
+    if(element.closest('#developerPanel'))return false;
     const rect=element.getBoundingClientRect(),style=doc.defaultView.getComputedStyle(element);
-    return rect.width>0&&rect.height>0&&style.visibility!=='hidden'&&style.opacity!=='0'&&
-      rect.right>0&&rect.bottom>0&&rect.left<viewport.width&&rect.top<viewport.height;
+    return rect.width>0&&rect.height>0&&style.visibility!=='hidden'&&style.opacity!=='0';
   }).map(element=>({
     名前:element.getAttribute('aria-label')||element.textContent?.trim().slice(0,24)||element.id||element.tagName,
-    id:element.id||null,rect:element.getBoundingClientRect(),
+    id:element.id||null,rect:element.getBoundingClientRect(),操作:element.matches('button, [role="button"], #joyZone'),
   }));
-  const small=controls.filter(item=>item.rect.width<44||item.rect.height<44)
+  const small=controls.filter(item=>item.操作&&(item.rect.width<44||item.rect.height<44))
     .map(item=>({名前:item.名前,id:item.id,矩形:rectData(item.rect)}));
   const outside=controls.filter(item=>item.rect.left<0||item.rect.top<0||
     item.rect.right>viewport.width||item.rect.bottom>viewport.height)
@@ -90,13 +95,103 @@ function inspect(){
     const height=Math.min(a.rect.bottom,b.rect.bottom)-Math.max(a.rect.top,b.rect.top);
     if(width>1&&height>1)overlap.push({操作:[a.名前,b.名前],重なり:{幅:Math.round(width),高さ:Math.round(height)}});
   }
-  return{表示中の操作数:controls.length,'44px未満':small,画面外にはみ出す操作:outside,
+  return{表示中の操作数:controls.filter(item=>item.操作).length,'44px未満':small,画面外にはみ出す操作:outside,
     画面外にはみ出す件数:outside.length,操作同士の重なり:overlap};
 }
 document.querySelector('#inspect').addEventListener('click',()=>{
-  const result={島:selectedIsland,画面:sizes.value,場所:game()?.place??null,操作:inspect()};
+  const result={島:Number(frame.contentDocument.body.dataset.island),画面:sizes.value,場所:game()?.place??null,操作:inspect()};
   status.textContent=JSON.stringify(result,null,2);
 });
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function waitFor(ready,step){
+  const deadline=performance.now()+60000;
+  while(!ready()){
+    if(performance.now()>deadline)throw Error(step+'を確認できませんでした。');
+    await delay(200);
+  }
+}
+document.querySelector('#sweep').onclick=async()=>{
+  if(measuring)return;
+  const original=sizes.value,checks=document.querySelector('#checks'),issues=[];
+  const find=selector=>frame.contentDocument.querySelector(selector);
+  const visible=selector=>find(selector)?.getClientRects().length;
+  let count=0;
+  async function check(label){
+    for(const option of sizes.options){
+      sizes.value=option.value;setSize();
+      status.textContent=label+' '+sizes.value+' を確認中';
+      await delay(350);
+      await new Promise(resolve=>frame.contentWindow.requestAnimationFrame(resolve));
+      const result=inspect();
+      const grid=find('#panelGrid');
+      const missed=label==='島選択' && (grid.children.length!==8 || grid.scrollHeight>grid.clientHeight+1);
+      const errors=[...result['44px未満'],...result.画面外にはみ出す操作,...result.操作同士の重なり];
+      if(missed)errors.push('8枚が収まりません');
+      if(!result.表示中の操作数)errors.push('操作なし');
+      if(errors.length)issues.push([label,sizes.value,errors]);
+      count++;
+      checks.textContent=count+'画面を確認、要確認 '+issues.length+'画面\n'+JSON.stringify(issues);
+    }
+  }
+  const nav=document.querySelectorAll('nav');
+  for(const el of [...nav,frame])el.inert=true;
+  checks.hidden=false;
+  try{
+    for(const [i,scenario] of scenarios.entries()){
+      selectedIsland=i+1;
+      status.textContent='第'+selectedIsland+'島を読み込み中';
+      sizes.value=original;setSize();
+      const old=frame.contentDocument;
+      frame.src='../?dev='+scenario+'&month=4';
+      await waitFor(()=>old!==frame.contentDocument && game(),'起動');
+      if(visible('#title'))find('#btnPlay').click();
+      await waitFor(()=>Number(frame.contentDocument.body.dataset.island)===selectedIsland,'島の表示');
+      await delay(950);
+      if(visible('#harborErrandsPanel')){
+        await check('港の掲示板');
+        find('#harborErrandsClose').click();
+      }
+      await waitFor(()=>visible('#btnIslands')&&!visible('#harborErrandsPanel'),'散歩');
+      await check('第'+selectedIsland+'島');
+      if(i===0 && visible('#helpQuiz')){
+        find('#helpQuiz').click();
+        await waitFor(()=>visible('#btnQuestHint'),'ヒント');
+        await check('第一島の探索');
+        find('#btnHome').click();
+        await waitFor(()=>visible('#timeContinue'),'中断');
+        await check('中断');
+        find('#timeContinue').click();
+        await waitFor(()=>visible('#btnQuestHint'),'再開');
+      }
+      if(i>=2){
+        // 開発用の一時データで住民のそばへ移動し、画面の選択肢から実物活動へ入る。
+        const {environment,scene}=game();
+        const origin=(environment.group??environment.scene??scene).getWorldPosition(new Vector3());
+        const [x,z]=INVITATION_WORLD_PLACES[selectedIsland].resident;
+        game().warp(origin.x+x,origin.z+z+1);
+        await waitFor(()=>visible('#btnResidentTalk'),'はなす');
+        await check('第'+selectedIsland+'島の住民前');
+        find('#btnResidentTalk').click();
+        find('.learning-invitation-card button').click();
+        await waitFor(()=>visible('.learning-invitation-choices'),'おさそい');
+        await check('第'+selectedIsland+'島の会話');
+        find('.learning-invitation-choices button:last-child').click();
+        await waitFor(()=>visible('.world-activity-hud')&&game().learning.worldActive,'実物活動');
+        const quit=[...frame.contentDocument.querySelectorAll('.world-activity-hud button')].find(el=>el.textContent==='やめる');
+        quit.click();
+        await waitFor(()=>visible('#btnIslands'),'活動からの復帰');
+      }
+    }
+    find('#btnIslands').click();
+    await waitFor(()=>visible('.island-picker .card'),'島選択');
+    await check('島選択');
+    status.textContent='全島の確認が終わりました。';
+  }catch(error){status.textContent+=' 中断 '+error.message;}
+  finally{
+    sizes.value=original;setSize();
+    for(const el of [...nav,frame])el.inert=false;
+  }
+};
 function percentile(sorted,fraction){return Number(sorted[Math.min(sorted.length-1,Math.floor(sorted.length*fraction))]?.toFixed(2)??0);}
 document.querySelector('#measure').addEventListener('click',()=>{
   if(measuring)return;

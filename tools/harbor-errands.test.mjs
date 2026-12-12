@@ -72,7 +72,9 @@ test('実物遊び中は港のおつかいを重ねて開けず、終了後に�
     const learning = { opened: true };
     const connection = main.slice(main.indexOf('const harborErrands = new HarborErrands('), main.indexOf('let landmark = null;'));
     const predicate = connection.match(/canAct: (\(\) =>[^\n]+),/)[1];
-    h.errands.canAct = vm.runInNewContext(predicate, {
+    const explore = main.slice(main.indexOf('function canExplore()'), main.indexOf('const harborBusy ='));
+    h.errands.canAct = vm.runInNewContext(explore + predicate, {
+      document: { hidden:false }, forestLoading:false,
       mode: 'play', place: 'forest', saveBlocked: false, islandLoading: false, transitioning: false,
       playTimer: { paused: false }, homePaused: false, developerMenuOpen: () => false,
       ui: h.ui, invitation: null, landmark: null, help: { focused: false }, learning,

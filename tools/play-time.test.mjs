@@ -8,8 +8,9 @@ import {setupTimeUI} from '../src/time-ui.js';
 import {islandPresentation} from '../src/island-presentation.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { canWalk } from '../src/play-controls.js';
 const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-const activityInput='const invitation = {dialogOpen:false};\nconst landmark = null;\n'+main.match(/const harborBusy = [^\n]+\nfunction refreshActivityInput\(\) \{[\s\S]*?\n\}/)[0];
+const activityInput='const invitation = {dialogOpen:false};\nconst landmark = null;\n'+main.slice(main.indexOf('const harborBusy ='),main.indexOf("$('btnAdventure').onclick"));
 const hudElement=()=>({textContent:'',classList:{toggle(){}},querySelector(){return {textContent:''};},setAttribute(){}});
 
 test('ホームの振り返りは活動を終了せず、戻ると同じ回の計測を再開する',()=>{
@@ -21,7 +22,7 @@ test('ホームの振り返りは活動を終了せず、戻ると同じ回の�
     $:hudElement,harborErrands:{modal:false,focused:false},learning:{opened:true,close(){closedLearning++;this.opened=false;},stopSpeech(){}},endAllFishing(){endedFishing++;},
     input:{enabled:true,reset(){}},player:{setTarget(){}},voice:{stop(){}},help:{modal:false},adventure:{modal:false},ui:{panelOpen:false},
     timeUI:{show(){shown++;},hide(){}},backToTitle(){ended++;return true;}};
-  vm.runInNewContext(activityInput+'\n'+open+'\nopenHomeSummary();',context);
+  vm.runInNewContext(activityInput+'\n'+open+'\nopenHomeSummary();', Object.assign(context,{canWalk}));
   assert.equal(context.homePaused,true);assert.equal(ended,0);assert.equal(shown,1);assert.equal(endedFishing,1);
   assert.equal(closedLearning,1);assert.equal(context.learning.opened,false);assert.equal(save.playTime.session.state,'active');
   now=9000;timer.tick(false);assert.equal(save.playTime.session.elapsedMs,3000);
@@ -39,7 +40,7 @@ test('ホーム画面中のフレームは島も活動も進めず、計測を�
       islandNumber:()=>place==='island'?1:3,islandRules:()=>({name:'みなと'}),input:{},syncInvitationDialog(){},pauseInvitation(){},
       learning:{opened:true,close(){closedLearning++;this.opened=false;},stopSpeech(){}},
       help:{focused:false,update(){advanced++;}},adventure:{focused:false,update(){advanced++;}},harborErrands:{modal:false,focused:false,update(){advanced++;}},ui:{panelOpen:false},transitioning:false,quests:{state:'active',update(){advanced++;}},$:hudElement,last:0,time:0,requestAnimationFrame(){}};
-    vm.runInNewContext(activityInput+'\n'+frame+'\nframe(10);',context);
+    vm.runInNewContext(activityInput+'\n'+frame+'\nframe(10);', Object.assign(context,{canWalk}));
     assert.equal(context.hudPlace,place);
     assert.equal(context.document.body.dataset.learningStage,islandPresentation(place==='island'?1:3).stage);
     assert.equal(active,false);assert.equal(advanced,0);assert.equal(closedLearning,1);assert.equal(context.learning.opened,false);
@@ -139,7 +140,7 @@ test('期限画面を出しているフレームでは島の処理へ進まな�
       islandNumber:()=>place==='island'?1:3,islandRules:()=>({name:'みなと'}),input:{},syncInvitationDialog(){},pauseInvitation(){},
       learning:{opened:true,close(){closedLearning++;this.opened=false;},stopSpeech(){}},
       help:{focused:false,update(){advanced++;}},adventure:{focused:false,update(){advanced++;}},harborErrands:{modal:false,focused:false,update(){advanced++;}},ui:{panelOpen:false},transitioning:false,quests:{state:'active',update(){advanced++;}},$:hudElement,last:0,time:0,requestAnimationFrame(){scheduled++;}};
-    vm.runInNewContext(activityInput+'\n'+frame+'\nframe(10);',context);
+    vm.runInNewContext(activityInput+'\n'+frame+'\nframe(10);', Object.assign(context,{canWalk}));
     assert.equal(context.hudPlace,place);
     assert.equal(context.document.body.dataset.learningStage,islandPresentation(place==='island'?1:3).stage);
     assert.equal(scheduled,2);assert.equal(advanced,0);assert.equal(closedLearning,1);assert.equal(context.learning.opened,false);

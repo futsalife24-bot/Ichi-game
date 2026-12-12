@@ -1,5 +1,5 @@
 // オフラインでも あそべるように ファイルを キャッシュする
-const VERSION = 'kirakira-v67-island-polish-layout';
+const VERSION = 'kirakira-v68-island-play';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './vendor/three.module.js',
   './vendor/three.core.js',
   './src/main.js',
+  './src/play-controls.js',
   './src/landmark-play.js',
   './src/landmark-play-ui.js',
   './src/landmark-play.css',

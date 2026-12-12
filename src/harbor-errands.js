@@ -29,7 +29,7 @@ export class HarborErrands {
     document.body.insertAdjacentHTML('beforeend', `
       <div id="harborErrandsPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="harborErrandsHeading">
         <section class="harbor-errands-sheet">
-          <header class="errands-heading"><div><span class="errands-kicker">こもれびのしま・みなとまち</span><h2 id="harborErrandsHeading"></h2></div><button id="harborErrandsClose" aria-label="とじて さんぽする">×</button></header>
+          <header class="errands-heading"><div><span class="errands-kicker">⛵ 3 / 8　みなとの まち</span><h2 id="harborErrandsHeading"></h2></div><button id="harborErrandsClose" aria-label="とじて さんぽする">×</button></header>
           <div id="harborErrandsContent"></div>
           <footer id="harborErrandsFooter"></footer>
         </section>

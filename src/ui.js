@@ -36,10 +36,37 @@ export class UI {
   setStars(n, bump = false) {
     this.starCount.textContent = n;
     if (bump) {
+      this.flyStar();
       this.starsEl.classList.remove('bump');
       void this.starsEl.offsetWidth;
       this.starsEl.classList.add('bump');
     }
+  }
+
+  // ほぞんできた ほしだけを、かずの ところへ とばす。
+  flyStar() {
+    if (!this.starsEl.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rect=this.starsEl.getBoundingClientRect();
+    if (!rect.width) return;
+    const star=document.createElement('span');
+    star.className='earned-star';
+    star.setAttribute('aria-hidden','true');
+    star.textContent='⭐';
+    this.hud.append(star);
+    const x=rect.left+rect.width/2-window.innerWidth/2;
+    const y=rect.top+rect.height/2-window.innerHeight*.58;
+    const flight=star.animate([
+      {transform:'scale(.5)',opacity:0},
+      {transform:'translateY(-20px) scale(1.3)',opacity:1,offset:.24},
+      {transform:`translate(${x*.55}px,${y*.85}px) rotate(-25deg)`,opacity:1,offset:.72},
+      {transform:`translate(${x}px,${y}px) scale(.55)`,opacity:0},
+    ],{duration:720,easing:'ease-out'});
+    flight.onfinish=flight.oncancel=()=>star.remove();
+  }
+
+  encourage() {
+    if (!this.cardIcon.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.cardIcon.animate([{transform:'scale(1)'},{transform:'scale(1.23)'},{transform:'scale(1)'}],{duration:480});
   }
 
   setQuest(card) {
@@ -132,6 +159,7 @@ export class UI {
     const { tabs, grid, count } = this.panelOpts;
     this.panelTab = tab;
     this.panel.classList.toggle('island-picker', tab === 'islands');
+    this.panel.classList.toggle('bag-picker', tab === 'bag');
     $('panelCount').textContent = typeof count === 'function' ? count() : count;
     const tabsEl = $('panelTabs');
     tabsEl.replaceChildren(...tabs.map((t) => {
@@ -147,6 +175,14 @@ export class UI {
       b.className = `card ${c.state}`;
       b.innerHTML = `<span class="card-emoji">${c.emoji}</span><span class="card-name">${noBreak(c.name)}</span>${c.note ? `<span class="card-note">${c.note}</span>` : ''}`;
       if (c.island) {
+        b.setAttribute('aria-label', [c.island, c.current ? 'いま ここ' : 'の しま', c.name, c.note, c.detail].join(' '));
+        const compact = document.createElement('span');
+        compact.className = 'island-short';
+        compact.textContent = c.short;
+        const action = document.createElement('span');
+        action.className = 'island-action';
+        action.textContent = c.state === 'lock' ? '🔒 おはなを とどけよう' : c.activity;
+        b.append(compact,action);
         b.dataset.island = c.island;
         b.setAttribute('aria-current', c.current ? 'location' : 'false');
         b.insertAdjacentHTML('afterbegin', `<span class="island-card-number">${c.island}<small>${c.current ? 'いま ここ' : 'の しま'}</small></span>`);
@@ -154,7 +190,10 @@ export class UI {
         detail.className = 'island-card-detail'; detail.textContent = c.detail;
         b.append(detail);
       }
-      if (c.onClick) b.addEventListener('click', () => { c.onClick(); this.renderPanel(this.panelTab); });
+      if (c.onClick) b.addEventListener('click', () => {
+        c.onClick();
+        if (this.panelOpen && this.panelOpts.grid === grid) this.renderPanel(this.panelTab);
+      });
       return b;
     }));
   }

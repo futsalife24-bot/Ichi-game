@@ -13,7 +13,8 @@ test('主画面の実物活動は英語へ接続し、別のおつかいとは�
   const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   const wiring=main.slice(main.indexOf('learning.worldPresenter = new WorldActivity('),main.indexOf('let lastAssistTarget ='));
   const adventure={focused:false,modal:false};
-  vm.runInNewContext(wiring,{learning,WorldActivity:class {constructor(options){Object.assign(this,options);}clear(){}show(){}feedback(){}},
+  const explore=main.slice(main.indexOf('function canExplore()'),main.indexOf('const harborBusy ='));
+  vm.runInNewContext(explore+wiring,{learning,landmark:null,WorldActivity:class {constructor(options){Object.assign(this,options);}clear(){}show(){}feedback(){}},
     scene:{},player:{},env:()=>({}),mode:'play',saveBlocked:false,islandLoading:false,forestLoading:false,transitioning:false,
     homePaused:false,playTimer:{paused:false},document:{hidden:false},developerMenuOpen:()=>false,invitation:{dialogOpen:false},ui:{panelOpen:false},harborBusy:()=>harbor,adventure});
   learning.open(4);learning.startActivity('I04-Q01');
