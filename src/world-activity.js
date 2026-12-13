@@ -562,8 +562,11 @@ export class WorldActivity {
           if (this.action({ type:'put', index:i })) { this.dropCarry(); this.rebuild(); }
         }, { kind: blocked ? 'path' : 'target' });
     }
-    for (let i = 0; i < a.pieces - s.placed.length; i++) this.add(objectFor('🪑'), 'いすを もつ', i + 1, 2,
-      () => this.pickUp(i, '🪑'), { kind:'source' });
+    for (let i = 0; i < a.pieces - s.placed.length; i++) {
+      if (this.carry?.index === i) continue;
+      this.add(objectFor('🪑'), this.carry ? '' : 'いすを もつ', i + 1, 2,
+        this.carry ? null : () => this.pickUp(i, '🪑'), { kind:'source' });
+    }
   }
 
   buildMap() {

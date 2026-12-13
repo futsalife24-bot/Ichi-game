@@ -213,6 +213,28 @@ test('第八島は客と既存パン・不足パン、客と必要な椅子を�
   }
 }));
 
+test('通り道の椅子は手に持った分が元の場所から消え、戻すとまた運べる',()=>browser(()=>{
+  const {world}=fixture(),activity=ISLAND_ACTIVITIES.find(a=>a.id==='I08-Q02');
+  const chairs=()=>world.entries.filter(e=>e.kind==='source');
+  const place=()=>world.entries.find(e=>e.kind==='target'&&e.action).action();
+  world.show(activity,initialActivityState(activity.id));
+  assert.equal(chairs().length,2);
+  const first=chairs()[0].spot;
+  chairs()[1].action();
+  assert.deepEqual(chairs().map(e=>e.spot),[first]);
+  assert.ok(!chairs()[0].action);
+  world.dropCarry(); world.rebuild();
+  assert.equal(chairs().length,2);
+  chairs()[0].action(); place();
+  assert.equal(chairs().length,1);
+  chairs()[0].action();
+  assert.equal(chairs().length,0);
+  assert.ok(world.carryMesh);
+  place();
+  assert.equal(world.state.done,true);
+  assert.equal(world.carryMesh,null);
+}));
+
 test('第八島の古いパン番号も再開・返却・持ち運び・余りの修正ができる',()=>browser(()=>{
   const {world}=fixture(),activity=ISLAND_ACTIVITIES.find((item)=>item.id==='I08-Q01');
   const reopen=(picks)=>{

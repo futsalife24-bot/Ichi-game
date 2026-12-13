@@ -51,7 +51,7 @@ import { LEARNING_ISLAND_LAYOUTS } from './learning-island-layout.js';
 import { islandArrivalLine } from './eight-island-lines.js';
 import { loadConceptKit } from './concept-scenery.js';
 import { CONCEPT_CAMERA, CONCEPT_LAYOUTS } from './concept-island-layout.js';
-import { setConceptCameraGoal } from './concept-camera.js';
+import { setConceptCameraGoal, setInteriorCameraGoal } from './concept-camera.js';
 import { applyConceptLight, createConceptEnvironment } from './concept-atmosphere.js';
 
 const $ = (id) => document.getElementById(id);
@@ -151,6 +151,10 @@ const quests = new QuestManager({ scene, world, player, animals, ui, audio, voic
 animals.onMeet = (a) => { if (mode === 'play' && place === 'island' && !help.focused && !adventure.focused && !adventure.modal && !help.meet(a)) quests.onAnimalMeet(a); };
 const school = new School(scene, { player, audio, voice, ui, effects, quests });
 const room = new Room(scene, { player, audio, voice, ui, save, persist, climate, camera });
+input.onCancelTap = pointer => {
+  room.cancelDrag();
+  if (pointer.tapped === false) player.setTarget(null);
+};
 const forest = new Forest(scene);
 const life = new Life({ scene, world, player, ui, audio, voice, effects, save, persist, quests, climate, island: 1 });
 const harborPlay = new HarborPlay(forest,{player,audio,life,ui});
@@ -336,6 +340,7 @@ let invitationEnv = null;
 let invitationNumber = 0;
 let invitationDialogKnown = false;
 const invitationHead = new THREE.Vector3();
+const unsafeEdges = [];
 let previousBubble = null;
 function positionInvitationBubble(now) {
   if (!invitation.visible || !invitationWorld.resident || invitation.dialogOpen || landmark?.active) {
@@ -356,7 +361,7 @@ function positionInvitationBubble(now) {
     .map(id => document.getElementById(id))
     .filter(element => element && (element.id !== 'subtitle' || element.classList.contains('show')) && !element.hidden && !element.classList.contains('hidden') && element.getClientRects().length)
     .map(element => element.getBoundingClientRect());
-  invitation.positionBubble(anchor, { width, height }, obstacles);
+  invitation.positionBubble(anchor, { width, height }, obstacles.concat(unsafeEdges));
 }
 function syncInvitationDialog() {
   if (invitationDialogKnown === invitation.dialogOpen) return;
@@ -663,15 +668,15 @@ function startGame() {
   player.model.root.visible = true;
   egg.visible = false;
   player.reset();
+  mode = 'play';
   snapCamera();
   $('title').classList.add('hidden');
   maker.hide();
   ui.showHUD(true);
   input.enabled = true;
-  mode = 'play';
   invitation.beginSession();
   // かくにんようの がめんは、えらんだ おおきさの ままで みる
-  if (!developerScenario) requestLandscape();
+  if (!developerScenario) requestGameScreen();
   help.start();
   adventure.group.visible = true;
   adventure.render();
@@ -714,13 +719,12 @@ function backToTitle() {
   return true;
 }
 
-function requestLandscape() {
+function requestGameScreen() {
   const standalone = window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
   const el = document.documentElement;
-  const lock = () => screen.orientation?.lock?.('landscape').catch(() => {});
   if (!standalone && el.requestFullscreen && !document.fullscreenElement) {
-    el.requestFullscreen({ navigationUI: 'hide' }).then(lock).catch(() => {});
-  } else lock();
+    el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
   navigator.wakeLock?.request('screen').catch(() => {});
 }
 
@@ -841,10 +845,16 @@ input.onTap = (x, y) => {
     else openIslandActivity(spot.help);
     return true;
   }}
-  if (place !== 'school' && tapPlayer(x, y)) return true;
-  if (!['school','room'].includes(place)) return false;
+  if (place !== 'school' && place !== 'room') return tapPlayer(x, y);
   setRay(x, y);
-  return place === 'school' ? school.tap(raycaster) : room.tap(raycaster, x, y);
+  // たてもちでも、出口の緑の輪と主人公のタップ範囲が重なったときは出口に歩く。
+  const exitMat = env().exitMat;
+  if (raycaster.intersectObject(exitMat, false).length) {
+    player.setTarget(exitMat.getWorldPosition(new THREE.Vector3()));
+    return true;
+  }
+  if (place === 'school') return school.tap(raycaster, x, y, window.innerWidth, window.innerHeight);
+  return tapPlayer(x, y) || room.tap(raycaster, x, y);
 };
 
 /** じぶんの キャラを タップ → くすぐったい！ */
@@ -938,9 +948,7 @@ function cameraGoal() {
   }
   if (place === 'school' || place === 'room') {
     const [origin, cam] = place === 'school' ? [SCHOOL_ORIGIN, SCHOOL_CAM] : [ROOM_ORIGIN, ROOM_CAM];
-    const dx = (player.pos.x - origin.x) * cam.follow;
-    camTarget.copy(origin).add(cam.pos).setX(origin.x + dx);
-    lookTarget.copy(origin).add(cam.look).setX(origin.x + dx);
+    setInteriorCameraGoal(origin, cam, player.pos, camera, camTarget, lookTarget);
   } else {
     const harbor=place==='forest';
     const number=islandNumber();
@@ -950,7 +958,7 @@ function cameraGoal() {
     // しまの かくどは、あんないや ボタンの ひょうじで かえない。
     const visibleHud=mode==='play';
     const compactHud=visibleHud&&window.innerWidth>window.innerHeight&&window.innerHeight<=400;
-    setConceptCameraGoal(number,cameraSubject,view,camTarget,lookTarget,compactHud,visibleHud);
+    setConceptCameraGoal(number,cameraSubject,view,camTarget,lookTarget,compactHud,visibleHud,window.innerWidth/window.innerHeight);
     if(harbor){camTarget.x+=FOREST_ORIGIN.x;lookTarget.x+=FOREST_ORIGIN.x;}
   }
 }
@@ -960,6 +968,7 @@ function snapCamera() {
   camera.position.copy(camTarget);
   lookAt.copy(lookTarget);
   camera.lookAt(lookAt);
+  camera.updateMatrixWorld();
 }
 
 const PLACES = {
@@ -1099,13 +1108,36 @@ climate.onRainEnd = (snow) => {
 };
 
 // ------------------------------------------------ リサイズ・向き
+let lastWidth = 0, lastHeight = 0;
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
+  if (w < 1 || h < 1) return;
+  // アドレスバーだけが伸縮したときは歩行を止めない。
+  const changed = lastWidth && (w !== lastWidth || (w <= h) !== (lastWidth <= lastHeight));
+  if (changed) {
+    input.reset();
+  }
+  // 吹き出しの候補からも切り欠きとホームバーを外す。
+  const style = getComputedStyle(document.documentElement);
+  const inset = side => parseFloat(style.getPropertyValue('--safe-' + side)) || 0;
+  unsafeEdges.length = 0;
+  if (inset('t')) unsafeEdges.push({left:0, top:0, right:w, bottom:inset('t')});
+  if (inset('b')) unsafeEdges.push({left:0, top:h-inset('b'), right:w, bottom:h});
+  if (inset('l')) unsafeEdges.push({left:0, top:0, right:inset('l'), bottom:h});
+  if (inset('r')) unsafeEdges.push({left:w-inset('r'), top:0, right:w, bottom:h});
+  previousBubble = null;
+  lastWidth = w;
+  lastHeight = h;
   renderer.setPixelRatio(renderPixelRatio(w,h,window.devicePixelRatio));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.fov = camera.aspect < 1.5 ? 56 : 48;
+  camera.fov = w <= h ? 64 : camera.aspect < 1.5 ? 56 : 48;
   camera.updateProjectionMatrix();
+  if (mode === 'play') {
+    snapCamera();
+    // 中断中は通常の描画ループが止まるため、消えた背景をここで描き直す。
+    if (homePaused || playTimer.paused || saveBlocked || developerMenuOpen()) renderer.render(scene, camera);
+  }
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
@@ -1148,6 +1180,7 @@ function frame(now) {
     hudPlace = place;
     const view = islandPresentation(island);
     document.body.dataset.island = String(island);
+    document.body.dataset.place = place;
     document.body.dataset.learningStage = view.stage;
     $('btnTown').querySelector('span').textContent = place === 'town' ? 'みなと' : 'くらし';
     $('btnTown').setAttribute('aria-label', place === 'town' ? 'みなとへ もどる' : 'くらしの ひろばへ いく');
@@ -1229,14 +1262,18 @@ function frame(now) {
     player.animate(dt, 0);
     const P = player.pos;
     if (mode === 'maker') {
-      // キャラを がめんの ひだりに（みぎは ボタン）
+      // 横は左、縦は操作パネルの上にキャラを映す。
       player.yaw = Math.sin(time * 0.7) * 0.6;
-      camTarget.set(P.x + 2.3, P.y + 1.5, P.z + 5.2);
-      lookTarget.set(P.x + 2.3, P.y + 0.95, P.z);
+      const tall = camera.aspect <= 1;
+      camTarget.set(P.x + (tall ? 0 : 2.3), P.y + 1.5, P.z + (tall ? 7.45 : 5.2));
+      lookTarget.set(camTarget.x, P.y + (tall ? -1.15 : .95), P.z);
     } else {
       const a = Math.sin(time * 0.25) * 0.6;
+      if (mode === 'title') player.yaw = a;
       camTarget.set(P.x + Math.sin(a) * 6.5, P.y + 2.4, P.z + Math.cos(a) * 6.5);
-      lookTarget.set(P.x, P.y + 1.1, P.z);
+      // 背の低い縦画面では、たまごと足元を開始ボタンより上に置く。
+      const aim = camera.aspect <= 1 ? .2 + .9 * THREE.MathUtils.smoothstep(window.innerHeight, 560, 780) : 1.1;
+      lookTarget.set(P.x, P.y + aim, P.z);
     }
     player.sync();
     if (mode === 'hatch' || egg.visible) {
@@ -1286,8 +1323,8 @@ function frame(now) {
   effects.update(dt, time, player.pos);
   if (closetPreview.active) {
     const width = window.innerWidth, height = window.innerHeight;
-    const previewWidth = $('closetPreview').getBoundingClientRect().width;
-    closetPreview.render(renderer, width, height, previewWidth);
+    const preview = $('closetPreview').getBoundingClientRect();
+    closetPreview.render(renderer, width, height, preview.width, preview.height);
   } else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }

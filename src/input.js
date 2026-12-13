@@ -17,12 +17,16 @@ export class Input {
     this.enabled = false;
     this.jumpEnabled = true;
     this.onTap = null;
+    this.onCancelTap = null;
 
     joyZone.addEventListener('pointerdown', (e) => this.joyDown(e));
     joyZone.addEventListener('lostpointercapture', (e) => this.onUp(e));
     window.addEventListener('pointermove', (e) => this.onMove(e), { passive: false });
     window.addEventListener('pointerup', (e) => this.onUp(e));
-    window.addEventListener('pointercancel', (e) => this.onUp(e));
+    window.addEventListener('pointercancel', (e) => {
+      if (this.pointer?.id === e.pointerId) this.onCancelTap?.(this.pointer);
+      this.onUp(e);
+    });
 
     const jump = (e) => {
       e.preventDefault();
@@ -129,6 +133,7 @@ export class Input {
     this.joyKnob.style.transform = 'translate(-50%, -50%)';
     this.joyBase.classList.remove('active');
     this.jumpBtn.classList.remove('pressed');
+    if (this.pointer) this.onCancelTap?.(this.pointer);
     this.pointer = null;
     this.jumpQueued = false;
     this.keys.clear();

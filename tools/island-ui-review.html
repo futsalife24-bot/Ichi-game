@@ -19,12 +19,16 @@
 <nav id="islands" aria-label="島の切り替え"></nav>
 <nav>
   <label>画面サイズ <select id="size" aria-label="画面サイズ">
-    <option value="844x390">844×390</option><option value="667x375">667×375</option>
-    <option value="568x320">568×320</option><option value="1280x720">1280×720</option>
+    <option value="844x390">844×390</option><option value="390x844">390×844</option>
+    <option value="667x375">667×375</option><option value="375x667">375×667</option>
+    <option value="568x320">568×320</option><option value="320x568">320×568</option>
+    <option value="1280x720">1280×720</option><option value="768x1024">768×1024</option>
   </select></label>
   <button id="start">ゲームを開始</button>
   <button id="inspect">操作ボタンを確認</button>
-  <button id="sweep">全島を4サイズで確認</button>
+  <label>検査開始 <select id="fromIsland" aria-label="検査開始"></select></label>
+  <button id="sweep">全島を縦横8サイズで確認</button>
+  <label><input type="checkbox" id="insets">390×844と844×390で切り欠きを再現</label>
   <label>計測名 <input id="label" value="現行" aria-label="計測名"></label>
   <button id="measure">8秒間を計測</button>
 </nav>
@@ -41,6 +45,7 @@ const frame=document.querySelector('#game');
 const status=document.querySelector('#status');
 const records=document.querySelector('#records');
 const sizes=document.querySelector('#size');
+const fromIsland=document.querySelector('#fromIsland');
 const islandButtons=[];
 const scenarios=['all','second','forest','workshop','market','nature','expedition','festival'];
 let selectedIsland=1,measuring=false;
@@ -49,10 +54,27 @@ frame.addEventListener('load',()=>{if(measuring){unlockControls();status.textCon
 const history=[];
 const game=()=>frame.contentWindow?.__game;
 const rectData=r=>({x:Math.round(r.x),y:Math.round(r.y),幅:Math.round(r.width),高さ:Math.round(r.height)});
-function setSize(){const [width,height]=sizes.value.split('x').map(Number);frame.style.width=`${width}px`;frame.style.height=`${height}px`;}
+const insets=document.querySelector('#insets');
+function safeArea(){
+  const cutouts={'390x844':[47,0,34,0], '844x390':[0,47,21,47]};
+  return insets.checked ? cutouts[sizes.value] : null;
+}
+function setSize(){
+  const [width,height]=sizes.value.split('x').map(Number);
+  frame.style.width=`${width}px`;frame.style.height=`${height}px`;
+  const style=frame.contentDocument?.documentElement.style;
+  const safe=safeArea();
+  for(const [i,side] of ['t','r','b','l'].entries()){
+    if(safe)style?.setProperty('--safe-'+side,safe[i]+'px');
+    else style?.removeProperty('--safe-'+side);
+  }
+}
+insets.onchange=setSize;
+frame.addEventListener('load',setSize);
 sizes.addEventListener('change',()=>{setSize();status.textContent=`画面を ${sizes.value} に変更しました。`;});
 setSize();
 for(let index=0;index<8;index++){
+  fromIsland.add(new Option('第'+(index+1)+'島から',String(index+1)));
   const button=document.createElement('button');
   button.textContent=`第${index+1}島`;
   button.addEventListener('click',()=>{
@@ -82,19 +104,21 @@ function inspect(){
   }).map(element=>({
     名前:element.getAttribute('aria-label')||element.textContent?.trim().slice(0,24)||element.id||element.tagName,
     id:element.id||null,rect:element.getBoundingClientRect(),操作:element.matches('button, summary, [role="button"], #joyZone'),
-    一覧内:Boolean(element.closest('#panel:not(.island-picker):not(.bag-picker) #panelGrid, .world-activity-help-body')),
+    一覧枠:element.closest('#panel:not(.island-picker):not(.bag-picker) #panelGrid, .world-activity-help-body')?.getBoundingClientRect(),
   }));
   const small=controls.filter(item=>item.操作&&(item.rect.width<44||item.rect.height<44))
     .map(item=>({名前:item.名前,id:item.id,矩形:rectData(item.rect)}));
   // ずかん・きせかえ・補助の一覧は上下にスクロールできる。横にはみ出す場合は引き続き報告。
-  const outside=controls.filter(item=>item.rect.left<0||item.rect.right>viewport.width||
-    !item.一覧内 && (item.rect.top<0||item.rect.bottom>viewport.height))
+  const [top,right,bottom,left]=safeArea()??[0,0,0,0];
+  const outside=controls.filter(item=>item.rect.left<left||item.rect.right>viewport.width-right||
+    (item.一覧枠??item.rect).top<top||(item.一覧枠??item.rect).bottom>viewport.height-bottom)
     .map(item=>({名前:item.名前,id:item.id,矩形:rectData(item.rect)}));
   const overlap=[];
   for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
     const a=controls[i],b=controls[j];
     const width=Math.min(a.rect.right,b.rect.right)-Math.max(a.rect.left,b.rect.left);
-    const height=Math.min(a.rect.bottom,b.rect.bottom)-Math.max(a.rect.top,b.rect.top);
+    const height=Math.min(a.rect.bottom,b.rect.bottom,a.一覧枠?.bottom??Infinity,b.一覧枠?.bottom??Infinity)
+      -Math.max(a.rect.top,b.rect.top,a.一覧枠?.top??0,b.一覧枠?.top??0);
     if(width>1&&height>1)overlap.push({操作:[a.名前,b.名前],重なり:{幅:Math.round(width),高さ:Math.round(height)}});
   }
   return{表示中の操作数:controls.filter(item=>item.操作).length,'44px未満':small,画面外にはみ出す操作:outside,
@@ -105,10 +129,20 @@ document.querySelector('#inspect').addEventListener('click',()=>{
   status.textContent=JSON.stringify(result,null,2);
 });
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let hiddenAt=document.hidden?performance.now():null,backgroundMs=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)hiddenAt=performance.now();
+  else if(hiddenAt!==null){backgroundMs+=performance.now()-hiddenAt;hiddenAt=null;}
+});
+const visibleTime=()=>(hiddenAt??performance.now())-backgroundMs;
 async function waitFor(ready,step){
-  const deadline=performance.now()+60000;
-  while(!ready()){
-    if(performance.now()>deadline)throw Error(step+'を確認できませんでした。');
+  const deadline=visibleTime()+60000;
+  while(document.hidden||!ready()){
+    if(document.hidden){
+      await new Promise(resolve=>document.addEventListener('visibilitychange',resolve,{once:true}));
+      continue;
+    }
+    if(visibleTime()>deadline)throw Error(step+'を確認できませんでした。');
     await delay(200);
   }
 }
@@ -117,9 +151,15 @@ document.querySelector('#sweep').onclick=async()=>{
   const original=sizes.value,checks=document.querySelector('#checks'),issues=[];
   const find=selector=>frame.contentDocument.querySelector(selector);
   const visible=selector=>find(selector)?.getClientRects().length;
-  let count=0;
+  let count=0,hiddenDuringLoad=false;
+  function noteVisibility(){if(document.hidden)hiddenDuringLoad=true;}
+  document.addEventListener('visibilitychange',noteVisibility);
   async function check(label){
+    const instance=game(),place=instance.place,activity=instance.learning.activity?.id;
+    const carried=()=>JSON.stringify([instance.learning.worldPresenter.carry,instance.help.state.collected]);
+    const carry=carried();
     for(const option of sizes.options){
+      await waitFor(()=>true,'検査タブの表示');
       sizes.value=option.value;setSize();
       status.textContent=label+' '+sizes.value+' を確認中';
       await delay(350);
@@ -134,6 +174,25 @@ document.querySelector('#sweep').onclick=async()=>{
       const grid=find('#panelGrid');
       const missed=label==='島選択' && (grid.children.length!==8 || grid.scrollHeight>grid.clientHeight+1);
       const errors=[...result['44px未満'],...result.画面外にはみ出す操作,...result.操作同士の重なり];
+      // スクロール枠の外は描かれない。末尾も実際に表示し、隠れや重なりを検査する。
+      const list=find('.world-activity-help[open] .world-activity-help-body, #panel:not(.hidden,.island-picker,.bag-picker) #panelGrid');
+      if(list?.getClientRects().length){
+        const start=list.scrollTop;
+        list.scrollTop=list.scrollHeight;
+        const last=list.querySelector('button:last-of-type'),bounds=list.getBoundingClientRect();
+        const r=last?.getBoundingClientRect();
+        if(!r || r.top<bounds.top-1 || r.bottom>bounds.bottom+1)errors.push('一覧の末尾まで届かない');
+        if(list.scrollTop!==start)errors.push(...inspect().操作同士の重なり);
+        list.scrollTop=start;
+      }
+      const win=frame.contentWindow;
+      if(instance!==game()||place!==instance.place||activity!==instance.learning.activity?.id||
+        carry!==carried())errors.push('回転後に場所・活動・持ち物が変化');
+      if(Math.abs(instance.camera.aspect-win.innerWidth/win.innerHeight)>.001)errors.push('カメラの縦横比が不一致');
+      if(label.endsWith('会話')&&!visible('.learning-invitation-choices'))errors.push('会話が消えた');
+      if(label==='中断'&&!visible('#timeContinue'))errors.push('中断画面が消えた');
+      const caption=find('#subtitle.show');
+      if(caption && caption.clientHeight>find('#subText').clientHeight+32)errors.push('字幕の余白が大きすぎる');
       if(missed)errors.push('8枚が収まりません');
       if(!result.表示中の操作数)errors.push('操作なし');
       if(errors.length)issues.push([label,sizes.value,errors]);
@@ -146,12 +205,15 @@ document.querySelector('#sweep').onclick=async()=>{
   checks.hidden=false;
   try{
     for(const [i,scenario] of scenarios.entries()){
+      if(i+1<Number(fromIsland.value))continue;
+      await waitFor(()=>true,'検査タブの表示');
       selectedIsland=i+1;
+      hiddenDuringLoad=document.hidden;
       status.textContent='第'+selectedIsland+'島を読み込み中';
       sizes.value=original;setSize();
       const old=frame.contentDocument;
       frame.src='../?dev='+scenario+'&month=4';
-      await waitFor(()=>old!==frame.contentDocument && game(),'起動');
+      await waitFor(()=>old!==frame.contentDocument && game()&&!frame.contentDocument.hidden&&!find('#btnPlay').disabled,'起動');
       if(visible('#title'))find('#btnPlay').click();
       await waitFor(()=>Number(frame.contentDocument.body.dataset.island)===selectedIsland,'島の表示');
       await delay(950);
@@ -224,9 +286,13 @@ document.querySelector('#sweep').onclick=async()=>{
     find('#btnIslands').click();
     await waitFor(()=>visible('.island-picker .card'),'島選択');
     await check('島選択');
-    status.textContent='全島の確認が終わりました。';
-  }catch(error){status.textContent+=' 中断 '+error.message;}
+    status.textContent='第'+fromIsland.value+'島から第８島までの確認が終わりました。';
+  }catch(error){
+    status.textContent+=' 中断 '+error.message+JSON.stringify({場所:game()?.place,表示:frame.contentDocument.visibilityState,
+      途中で非表示:hiddenDuringLoad,タイトル:!!visible('#title'),案内:find('#subText')?.textContent});
+  }
   finally{
+    document.removeEventListener('visibilitychange',noteVisibility);
     sizes.value=original;setSize();
     for(const el of [...nav,frame])el.inert=false;
   }

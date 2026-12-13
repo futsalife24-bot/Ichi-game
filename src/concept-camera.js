@@ -42,7 +42,7 @@ export function conceptBridgeCameraWeight(number, x, z) {
 
 // offset と lookOffset を たもったまま、はしの うえだけ うさぎを みやすくする。
 // outPosition と outTarget は さいりようできる Vector3。fov は かえない。
-export function setConceptCameraGoal(number, playerPosition, view, outPosition, outTarget, compactHud = false, visibleHud = false) {
+export function setConceptCameraGoal(number, playerPosition, view, outPosition, outTarget, compactHud = false, visibleHud = false, aspect = 16/9) {
   const weight = conceptBridgeCameraWeight(number, playerPosition.x, playerPosition.z);
   if (visibleHud || compactHud) {
     // これまでより ひとだん うえの やく25どで、どの しまも みおろす。
@@ -72,6 +72,10 @@ export function setConceptCameraGoal(number, playerPosition, view, outPosition, 
     const eyeZ = (28 - 10 * fourthWeight) * distanceScale;
     outPosition.set(playerPosition.x + eyeX + sideStep, playerPosition.y + eyeY, playerPosition.z + eyeZ);
     outTarget.set(playerPosition.x + eyeX + sideStep - 1.8, playerPosition.y + eyeY - 17.75, playerPosition.z + eyeZ - 38);
+    if (aspect <= 1) {
+      // 手すりを避けた目の位置を保ち、縦の細い画面でも足元を中央寄りに映す。
+      outTarget.x = outPosition.x - (eyeX + sideStep) * 38 / eyeZ;
+    }
     return weight;
   }
   const lift = number === 4 ? 8 : number === 3 ? 6 : 4.5;
@@ -97,4 +101,19 @@ export function setConceptCameraGoal(number, playerPosition, view, outPosition, 
     else{outPosition.z+=6;outTarget.y-=2.5;}
   }
   return weight;
+}
+
+// 教室と部屋では、手前の両隅まで入る距離を実際の画角から求める。
+export function setInteriorCameraGoal(origin, cam, player, camera, eye, target) {
+  if (camera.aspect > 1) {
+    const dx = (player.x - origin.x) * cam.follow;
+    eye.copy(origin).add(cam.pos).setX(origin.x + dx);
+    target.copy(origin).add(cam.look).setX(origin.x + dx);
+    return;
+  }
+  target.copy(origin).add(cam.look).setZ(origin.z + cam.middle);
+  eye.copy(cam.pos).sub(cam.look).normalize();
+  const halfWidth = Math.tan(camera.fov * Math.PI / 360) * camera.aspect;
+  const distance = (cam.halfWidth + .25) / halfWidth + (cam.front - cam.middle) * eye.z;
+  eye.multiplyScalar(Math.max(cam.pos.distanceTo(cam.look), distance)).add(target);
 }

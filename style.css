@@ -29,7 +29,7 @@ html, body {
   line-break: strict;
 }
 
-#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
 button { font-family: inherit; color: inherit; border: none; cursor: pointer; touch-action: manipulation; }
 
@@ -221,14 +221,6 @@ button { font-family: inherit; color: inherit; border: none; cursor: pointer; to
 #titleStars:empty { display: none; }
 .parents { margin: 0; font-size: calc(var(--u) * 2.8); opacity: .75; }
 .credit { position: absolute; bottom: calc(var(--u) * 1.5); right: calc(var(--u) * 3 + var(--safe-r)); margin: 0; font-size: calc(var(--u) * 2.2); opacity: .6; }
-
-/* ---------- たてむき */
-#rotate { display: none; background: #6ec6ff; color: #fff; z-index: 10; font-size: 8vw; font-weight: 900; }
-.rotate-icon { font-size: 25vw; animation: rot 2s ease-in-out infinite; }
-@keyframes rot { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } }
-@media (orientation: portrait) and (max-width: 900px) {
-  #rotate { display: flex; }
-}
 
 /* ---------- よこの ボタン（ずかん・きせかえ） */
 #sideBtns {

@@ -34,6 +34,26 @@ test('画面から離れた時、スティック・タップ・ジャンプと�
   } finally { h.done(); }
 });
 
+test('回転時に端末のキャンセルが先に来ても二重に確定せず、別の指の操作を保つ', () => {
+  const h = setup(); try {
+    const cancelled = [];
+    h.input.onCancelTap = pointer => cancelled.push(pointer.id);
+    h.joyZone.fire('pointerdown');
+    h.canvas.fire('pointerdown',{pointerId:2});
+    h.win.fire('pointercancel',{pointerId:2});
+    assert.ok(h.input.getMove().x>0);
+    h.input.reset();
+    assert.deepEqual(cancelled,[2]);
+    h.canvas.fire('pointerdown',{pointerId:3});
+    h.input.reset();
+    h.win.fire('pointerup',{pointerId:3});
+    h.canvas.fire('pointerdown',{pointerId:4});
+    h.win.fire('pointerup',{pointerId:4});
+    h.input.reset();
+    assert.deepEqual(cancelled,[2,3]);
+  } finally { h.done(); }
+});
+
 test('resetでスティックの見た目と入力が同時に戻る', () => {
   const h = setup(); try {
     h.joyZone.fire('pointerdown'); h.input.reset();

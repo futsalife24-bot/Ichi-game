@@ -1,0 +1,182 @@
+/* 縦持ち。画面の中央は歩く場所に空け、持ち替えても同じボタンで操作する。 */
+@media (orientation: portrait) {
+  :root { --u: clamp(3.6px, 1vw, 6px); }
+  body {
+    --edge: clamp(8px, 2.5vw, 18px);
+    --top: calc(var(--safe-t) + var(--edge));
+    --bottom: calc(var(--safe-b) + var(--edge));
+    --left: calc(var(--safe-l) + var(--edge));
+    --right: calc(var(--safe-r) + var(--edge));
+    --inner: calc(100vw - var(--left) - var(--right));
+    --stick: clamp(90px, 26vw, 140px);
+    --dock: 0px;
+    --tools: calc(var(--bottom) + var(--dock));
+  }
+  body:has(#islandActions:not(.hidden)) { --dock: 74px; }
+
+  /* タイトルと最初のキャラ作り */
+  body #title {
+    padding: calc(var(--top) + 30px) var(--right) calc(var(--bottom) + 58px) var(--left);
+    gap: clamp(6px, 1.5dvh, 16px);
+  }
+  #title .logo { font-size: min(14vw, 8.4dvh); margin-bottom: auto; }
+  #titleStars { top: var(--top); left: var(--left); font-size: 16px; }
+  #title .title-actions { flex-direction: column; gap: 10px; }
+  #title .play-btn { font-size: clamp(20px, 6vw, 30px); min-height: 54px; }
+  #title .remake-btn { min-height: 44px; font-size: 16px; }
+  #title .parents {
+    color: #3d4e44; font-size: clamp(12px, 3.4vw, 16px); font-weight: 700; opacity: 1;
+    padding: 3px 7px; border-radius: 8px; background: #fffdf5dc;
+  }
+  #title .credit { font-size: 10px; }
+  #maker, body.closet-open #panel { flex-direction: column; }
+  #maker .maker-panel, body.closet-open #panel .sheet {
+    width: 100%; height: 58%; padding: 12px var(--right) var(--bottom) var(--left);
+    border-radius: 24px 24px 0 0;
+  }
+  #maker .maker-grid { grid-template-columns: repeat(auto-fill,minmax(68px,1fr)); }
+  #maker button, #maker input { min-height: 44px; }
+  #maker .maker-nav button { font-size: clamp(13px, 3.8vw, 18px); padding: 6px 8px; }
+  #maker .opt-name { font-size: 14px; }
+
+  /* 星・持ち物と設定。島名の下には案内とリュックだけを置く。 */
+  body #settings { top: var(--top); right: var(--right); gap: 5px; }
+  body #pills {
+    top: var(--top); left: var(--left); display: grid; grid-template-columns: auto auto;
+    align-items: center; gap: 4px; max-width: calc(var(--inner) - 148px);
+  }
+  body #pills .pill { font-size: 15px; padding: 3px 7px; gap: 3px; line-height: 1.25; }
+  body #pills .pill.small { font-size: 12px; padding: 4px 6px; gap: 2px; }
+  #pills .pill .seed { margin-left: 3px; }
+  body #pills #clock { grid-column: 1 / -1; justify-content: center; }
+  body[data-island="1"] #pills .pill { font-size: 19px; padding: 7px 10px; }
+  body #placeLabel { top: calc(var(--top) + 60px); width: max-content; max-width: var(--inner); font-size: 15px; padding: 6px 12px; }
+  body #sideBtns { top: calc(var(--top) + 108px); right: var(--right); gap: 7px; }
+  body .side-btn { width: 60px; height: 54px; border-radius: 15px; }
+  body .side-emoji { font-size: 23px; }
+  body .side-label { font-size: 12px; margin-top: 1px; }
+  body #hud #questCard {
+    top: calc(var(--top) + 59px); width: max-content; max-width: var(--inner); padding: 7px 12px; gap: 6px;
+  }
+  body #hud #questText { line-height: 1.35; font-size: 16px; }
+  body #hud #questProgress .slot { font-size: 16px; }
+  body #hud:has(:where(#questCard:not(.hidden))) #sideBtns { top: calc(var(--top) + 148px); }
+  body #hud #subtitle {
+    top: calc(var(--top) + 118px); bottom: auto; width: max-content;
+    max-width: min(560px, calc(var(--inner) - 136px)); font-size: 15px; padding: 9px 12px;
+  }
+  body #hud:has(#questCard:not(.hidden)) #subtitle { top: calc(var(--top) + 152px); }
+  body #hud:not(.adventure-focus) #adventureBack {
+    left: var(--left); top: calc(var(--top) + 106px); max-width: 64px; font-size: 13px; padding: 6px;
+  }
+
+  /* いつも使う場所への近道を、親指のすぐ下に並べる。 */
+  body #islandActions {
+    display: flex; flex-direction: row; justify-content: center; align-items: stretch;
+    left: var(--left); right: var(--right); top: auto; bottom: var(--bottom);
+    width: auto; max-width: none; gap: clamp(4px, 1.5vw, 10px); pointer-events: none;
+  }
+  body #islandActions button {
+    flex: 1 1 0; min-width: 0; max-width: 124px; min-height: 60px; padding: 5px 2px;
+    flex-direction: column; justify-content: center; font-size: 24px; line-height: 1.15; gap: 4px;
+    pointer-events: auto;
+  }
+  body #islandActions button span { font-size: clamp(12px, 3.4vw, 16px); font-weight: 800; }
+  body #islandActions :is(#helpReturn,#helpQuiz) { font-size: 24px; }
+  body #islandActions #helpQuiz span { white-space: normal; }
+  body #joyZone {
+    left: calc(var(--left) + 5px); bottom: var(--tools); width: var(--stick); height: var(--stick);
+  }
+  body #joyKnob { width: 49%; height: 49%; }
+  body #btnJump {
+    right: calc(var(--right) + 5px); bottom: var(--tools); width: calc(var(--stick) - 8px);
+    height: calc(var(--stick) - 8px); font-size: clamp(14px, 4vw, 20px);
+  }
+  body #growthControls { bottom: var(--tools); right: var(--right); max-width: min(43vw, 174px); gap: 6px; }
+  body #growthControls button { font-size: 14px; min-height: 44px; }
+  body #developerTools { bottom: var(--tools); padding: 4px; font-size: 12px; max-width: 82px; }
+  body[data-island="1"] #developerTools { left: var(--left); transform: none; bottom: calc(var(--tools) + var(--stick) + 8px); }
+  body[data-island="1"]:has(#hud.help-focus) #developerTools { bottom: calc(var(--tools) + var(--stick) + 72px); }
+  body #landmarkPlay:not(.playing) { bottom: calc(var(--tools) + var(--stick) + 8px); max-width: var(--inner); }
+  body #landmarkPlay.playing { max-width: var(--inner); width: max-content; }
+  body #hud:is(.help-focus,.adventure-focus) #questCard { top: var(--top); left: var(--left); max-width: calc(var(--inner) - 62px); }
+  body #hud.adventure-focus #questCard { top: calc(var(--top) + 54px); max-width: var(--inner); }
+  body #hud:is(.help-focus,.adventure-focus) :is(#helpActions,#adventureActions,#harborErrandsActions) {
+    top: auto; bottom: calc(var(--tools) + var(--stick) + 14px);
+    left: var(--left); right: var(--right); flex-direction: row; justify-content: center; align-items: stretch; gap: 6px;
+  }
+  body #hud :is(#helpActions,#adventureActions,#harborErrandsActions) button { padding: 6px; font-size: 14px; min-height: 44px; }
+  body #hud.help-focus:has(#questCard:not(.hidden)) #subtitle { top: calc(var(--top) + 110px); max-width: var(--inner); }
+  body #hud.adventure-focus #adventureBack { top: var(--top); left: var(--left); }
+
+  /* 実物あそび・教室・家具 */
+  body .world-activity-hud { top: calc(var(--top) + 54px); width: min(560px, var(--inner)); padding: 8px; font-size: 14px; }
+  body .world-activity-heading strong { white-space: normal; line-height: 1.35; font-size: 15px; }
+  body .world-activity-feedback { font-size: 14px; }
+  body .world-activity-controls { gap: 6px; margin-top: 6px; }
+  body .world-activity-controls .world-activity-nearby { flex-basis: 120px; }
+  body .world-activity-help-body { width: 100%; max-height: min(40dvh, calc(100dvh - var(--top) - var(--tools) - var(--stick) - 100% - 80px)); }
+  body .world-activity-help-body button { flex-basis: 78px; padding-inline: 4px; }
+  body .world-activity-help-body .world-activity-sample { font-size: 14px; line-height: 1.45; }
+  body:has(.world-activity-hud:not([hidden])) #hud #settings { left: var(--left); }
+  body:has(.world-activity-hud:not([hidden])) #hud #subtitle {
+    top: auto; bottom: calc(var(--tools) + var(--stick) + 14px); max-width: var(--inner);
+  }
+  /* 室内では右端のマット・家具もタップできるよう、図鑑と着せ替えを最下段に。 */
+  body:is([data-place="school"],[data-place="room"]) #hud #sideBtns {
+    top: auto; bottom: var(--bottom); flex-direction: row;
+  }
+  body:is([data-place="school"],[data-place="room"]) #islandActions { right: calc(var(--right) + 135px); }
+  body:is([data-place="school"],[data-place="room"]) #hud:has(#questCard:not(.hidden)) #subtitle {
+    top: calc(var(--top) + 126px); max-width: var(--inner); font-size: 14px; padding: 6px 10px;
+  }
+  #hud #tray { left: var(--left); top: calc(var(--top) + 124px); max-width: var(--inner); transform: none; }
+  body[data-place="room"] #hud:has(#questCard:not(.hidden)) #subtitle { top: calc(var(--top) + 208px); }
+  #hud #furnBar button { min-width: 50px; min-height: 48px; }
+
+  /* 一覧の本体だけをスクロールし、閉じるボタンは残す。 */
+  body #panel:not(.island-picker,.bag-picker) .sheet { width: 100%; padding: var(--top) var(--right) var(--bottom) var(--left); border-radius: 0; }
+  body.closet-open #panel:not(.island-picker,.bag-picker) .sheet { border-radius: 24px 24px 0 0; padding-top: 12px; }
+  body #panel .sheet-head { gap: 6px; }
+  body #panelTitle { font-size: clamp(20px, 5vw, 26px); }
+  body #panelCount { font-size: 16px; }
+  body #panelTabs .tab { padding: 6px 9px; font-size: clamp(14px, 3.6vw, 17px); }
+  body #panelGrid { min-height: 0; }
+  body #panelGrid .card { min-width: 44px; min-height: 44px; }
+  body #panel.island-picker .sheet { width: min(640px, var(--inner)); height: min(820px, calc(100dvh - var(--top) - var(--bottom))); padding: 12px; }
+  .island-picker #panelGrid { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(4,minmax(0,1fr)); gap: 8px; }
+  .island-picker .card { gap: 4px; padding: 6px; justify-content: center; }
+  .island-picker :is(.card-name,.card-note,.island-card-detail,.island-card-number small) { display: none; }
+  .island-picker .island-card-number { position: absolute; top: 6px; left: 8px; right: 8px; justify-content: space-between; font-size: 16px; }
+  .island-picker [aria-current="location"] small { display: block; font-size: 11px; }
+  .island-picker .card-emoji { font-size: clamp(25px, 5dvh, 42px); }
+  .island-picker [aria-current="location"] .card-emoji { margin-top: 12px; }
+  .island-picker .island-short { display: block; font-size: 16px; font-weight: 900; }
+  .island-picker .island-action { display: block; font-size: 13px; font-weight: 700; }
+  body .help-sheet, body .harbor-errands-sheet, body .learning-invitation-card {
+    max-width: var(--inner); max-height: calc(100dvh - var(--top) - var(--bottom)); padding: 12px; touch-action: pan-y;
+  }
+  body .learning-invitation-card p { margin: 0 0 6px; font-size: 16px; }
+  body .learning-invitation-choices > div { padding: 7px; }
+  body .errands-jobs { grid-template-columns: 1fr; gap: 8px; }
+  body .errands-jobs > button { display: grid; grid-template-columns: 54px 1fr minmax(70px, 32%); gap: 4px; padding: 6px; }
+  body .errands-jobs > button > svg { grid-row: 1 / 3; width: 52px; height: 52px; }
+  body .errands-jobs > button > span { grid-area: 2 / 2 / 3 / 4; font-size: 13px; line-height: 1.3; }
+  body .errands-jobs > button > span br { display: none; }
+  body .errands-jobs strong { font-size: 16px; }
+  body .errands-jobs small { font-size: 12px; padding: 4px; }
+  body .errands-board-note { font-size: 14px; margin: 4px 0 8px; }
+  body .errands-heading h2 { font-size: 21px; }
+  body #harborErrandsFooter button { padding: 8px 10px; }
+  body .island-learning-card { padding: 12px; max-height: calc(100dvh - var(--top) - var(--bottom)); touch-action: pan-y; }
+  body .island-learning h2 { margin: 0 76px 12px 0; font-size: 20px; }
+  body .island-learning .island-learning-menu { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  body .island-learning .island-learning-menu button { font-size: 16px; padding: 8px 4px; }
+  body .island-learning .island-learning-level { flex-wrap: wrap; }
+  #hud .tray-btn { min-width: 48px; min-height: 48px; }
+  body .help-panel { padding: var(--top) var(--right) var(--bottom) var(--left); }
+  #timeSummaryPanel h2 { font-size: clamp(20px, 5.6vw, 26px); }
+  #timeSummaryList li { font-size: clamp(16px, 4.4vw, 21px); padding: 8px 2px; }
+  #timeSummaryPanel p { font-size: 15px; line-height: 1.5; }
+  body #learningInvitation .learning-invitation-card { top: calc((100% + var(--safe-t) - var(--safe-b)) / 2); }
+}

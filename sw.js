@@ -1,11 +1,12 @@
 // オフラインでも あそべるように ファイルを キャッシュする
-const VERSION = 'kirakira-v69-learning';
+const VERSION = 'kirakira-v70-portrait';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './src/island-presentation.js',
   './src/island-polish.css',
+  './src/portrait.css',
   './manifest.webmanifest',
   './vendor/three.module.js',
   './vendor/three.core.js',

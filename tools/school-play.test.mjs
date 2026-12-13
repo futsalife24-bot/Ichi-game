@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { School, SCHOOL_ORIGIN } from '../src/school.js';
+import { School, SCHOOL_ORIGIN, SCHOOL_CAM, SCHOOL_SPAWN } from '../src/school.js';
+import { Room, ROOM_ORIGIN, ROOM_SPAWN } from '../src/room.js';
+import { setInteriorCameraGoal } from '../src/concept-camera.js';
 import { QuestManager } from '../src/quests.js';
 import { freshSave, validateGameSave } from '../src/save.js';
 import { newPlaySettings } from '../src/play-settings.js';
@@ -28,6 +30,54 @@ function fixture(save = freshSave()) {
   const school = new School(scene, {...options, quests});
   return {school, quests, save, writes};
 }
+
+test('教室と自宅は入っただけでは戻らず、奥へ歩かずに出口の輪へ直行できる', () => {
+  const {school}=fixture();
+  school.enter();
+  const room=Object.assign(Object.create(Room.prototype),{
+    player:{pos:ROOM_ORIGIN.clone()},pieces:[],exitGlow:new THREE.Group(),pickRing:new THREE.Group(),
+    climate:{skyColor(){}},glass:{material:{}},
+  });
+  for(const [place,origin,spawn,exitZ] of [[school,SCHOOL_ORIGIN,SCHOOL_SPAWN,5.3],[room,ROOM_ORIGIN,ROOM_SPAWN,3.5]]){
+    const pos=place.player.pos;
+    pos.set(origin.x+spawn.x,origin.y,origin.z+spawn.z);
+    assert.notEqual(place.update(.016,0),'exit');
+    pos.z=origin.z+exitZ;
+    assert.equal(place.update(.016,.5),'exit');
+  }
+});
+
+test('小さい縦画面のマットは少し外でも選べ、床と２枚の隙間は誤答にしない', () => {
+  const {school}=fixture();
+  school.enter(); school.startRound();
+  const width=320,height=568;
+  const camera=new THREE.PerspectiveCamera(64,width/height,.1,700), aim=new THREE.Vector3();
+  setInteriorCameraGoal(SCHOOL_ORIGIN,SCHOOL_CAM,SCHOOL_ORIGIN,camera,camera.position,aim);
+  camera.lookAt(aim);camera.updateMatrixWorld();
+  const ray=new THREE.Raycaster(), chosen=[];
+  school.select=pad=>chosen.push(pad);
+  const point=pad=>pad.top.getWorldPosition(new THREE.Vector3()).project(camera);
+  const tap=p=>{
+    ray.setFromCamera(p,camera);
+    return school.tap(ray,(p.x+1)*width/2,(1-p.y)*height/2,width,height);
+  };
+  school.group.updateMatrixWorld(true);
+  for(const pad of school.pads){
+    const p=point(pad);
+    p.y+=2*20/height;
+    assert.ok(tap(p));
+    assert.equal(ray.intersectObjects(school.padMeshes,false).length,0);
+    assert.equal(chosen.pop(),pad);
+  }
+  assert.equal(tap(new THREE.Vector2(0,-.65)),false);
+  const [a,b]=school.pads;
+  a.group.position.set(0,0,-5.6);b.group.position.set(0,0,-2);
+  school.group.updateMatrixWorld(true);
+  assert.ok(tap(point(a).lerp(point(b),.5)));
+  assert.equal(chosen.length,0);
+  assert.ok(tap(point(b)));
+  assert.equal(chosen.pop(),b);
+});
 
 function solve(school) {
   if (school.game === 'order') {

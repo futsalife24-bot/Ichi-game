@@ -25,20 +25,23 @@ test('拡大表示は島の実キャラを使い、位置・向き・持ち物�
   assert.deepEqual(player.model.root.toJSON(),before);
 });
 
-test('各キャラと全衣装が小さい横画面の左枠に頭から足まで収まる',()=>{
+test('各キャラと全衣装が横の左枠・縦の上枠に頭から足まで収まる',()=>{
   for(const avatar of Object.values(PRESETS)){
     const scene=new THREE.Scene(),player=new Player(scene,avatar);
     const preview=new ClosetPreview(scene);
     for(const [id,clothes] of Object.entries(CLOTHES)){
       player.setOutfit({hat:'silk',face:'megane',body:'raincoat',[clothes.slot]:id});
       player.teleport(12,3,9,1.7);preview.open(player);
-      for(const [w,h] of [[667,375],[844,390],[1280,582]]){
-        preview.fit(w,h,w*.53);
+      for(const [w,h] of [[667,375],[844,390],[1280,582],[320,568],[390,844],[768,1024]]){
+        const tall=w<=h;
+        preview.fit(w,h,tall?w:w*.53,tall?h*.42:h);
         for(const x of [preview.bounds.min.x,preview.bounds.max.x])
           for(const y of [preview.bounds.min.y,preview.bounds.max.y])
             for(const z of [preview.bounds.min.z,preview.bounds.max.z]){
               const p=new THREE.Vector3(x,y,z).project(preview.camera);
-              assert.ok(Math.abs(p.x+.47)<=.53*.801 && Math.abs(p.y)<=.801,`${id} ${w}×${h}`);
+              const fits=tall ? Math.abs(p.y-.58)<=.42*.801 && Math.abs(p.x)<=.801 :
+                Math.abs(p.x+.47)<=.53*.801 && Math.abs(p.y)<=.801;
+              assert.ok(fits,`${id} ${w}×${h}`);
               assert.ok(p.z>=-1 && p.z<=1);
             }
       }

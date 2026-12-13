@@ -15,6 +15,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="src/island-polish.css">
+  <link rel="stylesheet" href="src/portrait.css">
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
@@ -63,8 +64,8 @@
     <div id="helpActions" class="hidden"><button id="helpGo">🍎 いっしょに さがす</button><button id="helpWalk">🌳 あとで つづける</button></div>
     <div id="timeNotice" class="hidden" role="status"></div>
     <button id="btnQuestHint" class="hidden" aria-label="ヒントをもらう">💡 ヒント</button>
-    <button id="helpReturn" class="hidden">🐥 おてつだい</button>
-    <button id="helpQuiz" class="hidden">🎈 みつける あそび</button>
+    <button id="helpReturn" class="hidden">🐥 <span>おてつだい</span></button>
+    <button id="helpQuiz" class="hidden">🎈 <span>みつける あそび</span></button>
     <div id="adventureActions" class="hidden"><button id="adventureGo">🌼 いっしょに さがす</button><button id="adventurePause">🌳 あとで つづける</button></div>
     <button id="adventureBack" class="hidden">⛵ もとの しまへ</button>
 
@@ -95,7 +96,7 @@
       <button id="btnQuickPlay" class="remake-btn">🐰 このこで すぐ あそぶ</button>
       <button id="btnRemake" class="remake-btn">✏️ つくりなおす</button>
     </div>
-    <p class="parents">おうちの かたへ：よこむき で あそびます。おとが でます。</p>
+    <p class="parents">たてでも よこでも あそべます。おとが でます。</p>
     <p class="credit">こえ：Google Gemini 3.8 Flash TTS / Cleo</p>
     <div class="parent-actions">
       <button id="btnProfiles" class="remake-btn">あそぶこを えらぶ</button>
@@ -301,11 +302,6 @@
         <button id="makerNext">つぎへ ▶</button>
       </div>
     </div>
-  </div>
-
-  <div id="rotate" class="screen">
-    <div class="rotate-icon">📱</div>
-    <p>よこに してね</p>
   </div>
 
   <noscript>JavaScript を オンに してね</noscript>

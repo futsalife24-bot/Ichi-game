@@ -83,10 +83,22 @@ body #questProgress .slot { font-size: 20px; }
 body #questProgress { flex-wrap: wrap; }
 body #hud:has(#questCard:not(.hidden)) #placeLabel { display:none; }
 body #hud:is(.help-focus,.adventure-focus) #questCard { transform:none; animation:none; }
+body #hud:is(.help-focus,.adventure-focus) #subtitle { bottom:auto; }
 body #hud.help-focus #subtitle { max-width:min(48vw,calc(100vw - 356px)); }
 body #panelTabs .tab { min-height:44px; min-width:44px; font-size:clamp(14px,3.4vh,19px); }
 #hud .earned-star { position:absolute; left:50%; top:58%; margin:-20px; width:40px; height:40px; text-align:center; font-size:34px; line-height:40px; pointer-events:none; z-index:14; }
 body #hud.help-focus #helpActions { top:calc(70px + var(--safe-t)); bottom:auto; gap:8px; }
+@media (orientation:landscape) {
+  body #hud:is(.help-focus,.adventure-focus) #questCard { left:calc(14px + var(--safe-l)); }
+  body #hud :is(#helpActions,#adventureActions,#harborErrandsActions) { right:calc(14px + var(--safe-r)); }
+  body #hud.help-focus #subtitle { max-width:min(48vw,calc(100vw - 356px - var(--safe-l) - var(--safe-r))); }
+  body .help-sheet, body .harbor-errands-sheet, body .learning-invitation-card, body .island-learning-card {
+    max-width:calc(100vw - 24px - var(--safe-l) - var(--safe-r));
+    max-height:calc(100dvh - 16px - var(--safe-t) - var(--safe-b));
+  }
+  body .help-panel { padding:calc(8px + var(--safe-t)) calc(12px + var(--safe-r)) calc(8px + var(--safe-b)) calc(12px + var(--safe-l)); }
+  body #learningInvitation .learning-invitation-card { top:calc((100% + var(--safe-t) - var(--safe-b)) / 2); }
+}
 body #helpActions button { min-height:44px; font-size:14px; padding:7px 10px; }
 body:has(#timeSummaryPanel:not(.hidden),#savePanel:not(.hidden),#developerPanel[open]) #growthControls { visibility:hidden; }
 body #subtitle, body.developer-mode #subtitle, body #subtitle.above-island-actions, body.help-focus #subtitle, body.adventure-focus #subtitle {
@@ -126,7 +138,7 @@ body .world-activity-help-body {
   body:has(.world-activity-hud:not([hidden])) #settings button {pointer-events:auto;}
   body:has(.world-activity-hud:not([hidden])) #btnHome {margin-left:auto;}
 }
-body:has(.world-activity-hud:not([hidden])) #subtitle { top: auto; bottom: 20px; }
+body:has(.world-activity-hud:not([hidden])) #subtitle { top: auto; bottom: calc(20px + var(--safe-b)); }
 body .island-learning-card { border-color: var(--island-accent); background: var(--island-paper); font-family: var(--font); }
 body .island-learning button { font-family: var(--font); min-height: 44px; }
 body .island-learning-sound { min-height: 44px !important; }
@@ -212,16 +224,12 @@ body #panel.island-picker .sheet { width: min(880px, calc(100vw - 32px)); height
   body #islandActions button span { font-size: 13px; }
   body #islandActions button { padding-inline: 6px; gap: 5px; }
   body #subtitle { max-width: 46vw; font-size: 15px; }
-  body:is([data-island="3"]) #hud:not(.adventure-focus) #subtitle { top:auto; bottom:calc(16px + var(--safe-b)); max-width:calc(100vw - 260px); }
-  body.developer-mode[data-island="3"] #hud:not(.adventure-focus) #subtitle { bottom:calc(64px + var(--safe-b)); }
   .island-picker #panelGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .island-picker .card-name { font-size: 14px; }
 }
-@media (orientation: portrait) {
-  body #placeLabel { top: 66px; max-width: 78vw; }
-  body #islandActions { top: 154px; }
-  body #subtitle, body #subtitle.above-island-actions { top: 110px; max-width: 78vw; }
-  .island-picker #panelGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width:700px) and (orientation:landscape) {
+  body[data-island="3"] #hud:not(.adventure-focus) #subtitle { top:auto; bottom:calc(16px + var(--safe-b)); max-width:calc(100vw - 260px); }
+  body.developer-mode[data-island="3"] #hud:not(.adventure-focus) #subtitle { bottom:calc(64px + var(--safe-b)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
