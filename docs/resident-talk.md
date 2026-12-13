@@ -36,6 +36,16 @@
 - `tools/learning-invitation-main.test.mjs` で字幕の切り替えと歩行を検証。`tools/island-ui-review.html` では操作できる字幕をボタンとして測り、外枠との二重計上を避ける。
 - 一時データの起動直後、声と一緒に出る呼びかけを１回押す。320×568と568×320で羊へ歩き、到着して会話が開くところまで確認。音声の変更や新規生成はない。
 
+## 呼びかけを含む最終公開
+
+[作業版 4f2b2bd](https://github.com/futsalife24-bot/Ichi-game/commit/4f2b2bde72b1275a9abc6072700aaa8572bf2bd1) の[検査](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49117136946)、[変更申請 #47](https://github.com/futsalife24-bot/Ichi-game/pull/47) の[検査](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49117165350)に成功。同じ案内と会話操作の公開承認の範囲で [main の 4ff85c5](https://github.com/futsalife24-bot/Ichi-game/commit/4ff85c5d97c5668ebeb5fa2f5b9a37f8f47f6771) に反映し、作業版と全ファイルが一致した。公開版の[検査](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49117327386)と[Pages 配信](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49117327423)が成功。
+
+- 追加修正後の自動テスト480件、音声843件の出荷検査に成功。切り欠きを含む８サイズで再度360画面を検査し、指摘０件。
+- [公開ゲーム](https://futsalife24-bot.github.io/Ichi-game/) の第二島で、森の奥へ移動していた位置を同じ844×390で押し、上の白い「いっしょに あそぼう！」から歩いて返事の画面が出ることを確認。375×667で字幕が消えた後に頭上の黄色い「はなす」を押し、途中で667×375に持ち替え、遊びの候補を表示できた。羊そのものに触れて会話することも確認。２つの返事を試した。
+- 島の奥へ歩くと木の葉が一時的に主人公を隠す場所がある。別の地面を押して案内を止めてから、反対側の浜辺で操作列に残る羊ボタンを押し、追加操作なしで会話が開いた。画面の操作は継続できた。地形、樹木とカメラは今回変更していない。
+- 一時データでの公開版確認中、ブラウザーの警告とエラーは０件。`node tools/verify-pages.mjs 4ff85c5d97c5668ebeb5fa2f5b9a37f8f47f6771` で[配信975件](resident-talk-release-check.json)を照合し、音声843件を含む全件が初回の取得で200、内容が公開原本と一致。
+- 公開後に作業ブランチだけへ保存する差分はこの記録、照合結果と `PROJECT.md`。本人のスマートフォンでは前回の縦横切り替えを確認済み。今回の実機とお子さんによる確認は未実施。実際に遊ぶときの確認点は、絵を見て自分で話しかけられるかと、木の下でも手元の案内に気づけるか。
+
 ## 作業範囲
 
 [Ichi-game](https://github.com/futsalife24-bot/Ichi-game) の [作業ブランチ](https://github.com/futsalife24-bot/Ichi-game/tree/codex/island-ui-lightweight-polish)、`D:/Archive/Codex/2026-10-03/codex-ichi-game-futsalife24-bot-ichi/work/Ichi-game`。開始版 `5debb1c9528b4516782694ff7cb5ac903e8b164c`。公開前の main `c6a6c02e9022e71183d63896a121480f8dc95ac0` と前回の作業版 `fa04d51` は全ファイルが一致し、`2517731` で内容を変えず履歴をつないだ。

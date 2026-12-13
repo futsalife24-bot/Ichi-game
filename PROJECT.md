@@ -1,8 +1,8 @@
-# 現在地　第二島の羊と話す操作を公開し、声と一緒に出る案内も修正（2026-12-13）
+# 現在地　羊・ふきだし・手元の「はなす」から１回で会話できる操作を公開済み（2026-12-13）
 
-[キラキラ アイランド](https://futsalife24-bot.github.io/Ichi-game/) の８島のおさそいで、住民か頭上の「はなす」、画面の動物ボタンを１回押すと歩いて会話が開く。[変更申請 #46](https://github.com/futsalife24-bot/Ichi-game/pull/46) で [main の 3f1f233](https://github.com/futsalife24-bot/Ichi-game/commit/3f1f233e7b4d734605ce16c7af4ac5dcef1105e3) に反映し、配信975件が原本と一致。本人がスマートフォンで確認したのは前回の縦横対応。
+[キラキラ アイランド](https://futsalife24-bot.github.io/Ichi-game/) の８島で、おさそい中に動物、頭上の「はなす」、操作列の動物ボタン、声と一緒に出る「いっしょに あそぼう！」を押すと、近くまで歩いて会話が開く。途中で自分で動けば案内は終わる。前回の縦横切り替えをスマートフォンで確認した本人から、第二島の羊に話しかけにくいとの報告を受け、[変更申請 #46](https://github.com/futsalife24-bot/Ichi-game/pull/46) と[追加修正 #47](https://github.com/futsalife24-bot/Ichi-game/pull/47) で同じ公開先へ反映した。
 
-公開後の試遊で、別に出る音声字幕「いっしょに あそぼう！」の下の地面を押してしまう状況を確認。同じ案内の修正として動物の絵と会話操作を付け、検証後に同じURLに反映する。[操作・再現手順と検証記録](docs/resident-talk.md)を参照。以下は各時点の記録。
+最新の公開版は [main の 4ff85c5](https://github.com/futsalife24-bot/Ichi-game/commit/4ff85c5d97c5668ebeb5fa2f5b9a37f8f47f6771)。自動テスト480件、８島と島選択の360画面、公開前後の検査と[配信975件の照合](docs/resident-talk-release-check.json)が完了。第二島の歩行は683地点で確認。修正後の実機とお子さんの試遊は未確認。[操作・再現手順と検証記録](docs/resident-talk.md)を参照。以下は各時点の記録。
 
 # ８島の縦横対応、操作と難易度の改善を公開済み（2026-12-13）
 
