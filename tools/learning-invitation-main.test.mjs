@@ -9,6 +9,7 @@ import { LearningInvitationWorld } from '../src/learning-invitation-world.js';
 import { freshSave } from '../src/save.js';
 import { conceptWalkHeight } from '../src/concept-terrain.js';
 import { INVITATION_WORLD_PLACES } from '../src/learning-invitation-world.js';
+import { bubbleLayoutChanged } from '../src/play-controls.js';
 
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const connection = main.match(/const learning = new IslandLearning\([\s\S]*?onFree: \(\) => refreshActivityInput\(\) \}\);/)[0];
@@ -71,7 +72,7 @@ function setup({ failOn = Infinity, initialSave, languageFirst = false } = {}) {
     playTimer: { paused: false }, saveBlocked: false, islandLoading: false, forestLoading: false, transitioning: false, homePaused: false,
     get mode() { return mode; }, set mode(value) { mode = value; }, get place() { return place; }, set place(value) { place = value; },
     env: () => area, document: globalThis.document, $: element,
-    invitationEnv: null, invitationNumber: 0, invitationDialogKnown: false,
+    invitationEnv: null, invitationNumber: 0, invitationDialogKnown: false, bubbleLayoutChanged,
   };
   vm.runInNewContext(`let landmark = null; let invitation = null; let invitationOpening = false;\n${connection}\n${presentation}\nthis.learning = learning; this.invitation = invitation; this.invitationWorld = invitationWorld; this.updateInvitation = updateInvitation; this.pauseInvitation = pauseInvitation; this.syncInvitationDialog = syncInvitationDialog;`, context);
   return { context, save, scene, area, player, input, voice, questStarts, setFail: value => { blocked = value; }, setQuestStart: value => { questStartAllowed = value; }, get saved() { return saved; }, get writes() { return writes; }, get refreshes() { return refreshes; }, get stopped() { return stopped; } };
@@ -114,6 +115,23 @@ test('主画面の接続で全８島の道脇に近づくと話せて、別画�
     assert.equal(context.$('btnResidentTalk').classList.contains('hidden'), true);
     context.invitationWorld.dispose();
   }
+}));
+
+test('風船探しとごほうびの間は誘わず、散歩に戻れば同じ住民と話せる', () => browser(() => {
+  const s=setup(), c=s.context;
+  visitResident(s);
+  let calls=0;
+  c.voice.say=()=>{calls++;};
+  for (const state of ['wait','active','done','reward']) {
+    c.quests.state=state;
+    c.updateInvitation(.016,50000);
+    assert.equal(c.invitation.visible,false,state);
+    assert.ok(c.$('btnResidentTalk').classList.contains('hidden'));
+    assert.equal(calls,0);
+  }
+  c.quests.state='idle';
+  c.updateInvitation(.016,51000);
+  assert.equal(c.invitation.talk(),true);
 }));
 
 test('保留中に別の島へ渡っても、到着先の住民から話せる', () => browser(() => {
@@ -264,6 +282,7 @@ test('住民の頭上を優先し、操作部と重なると安全な上側へ�
   const aboveResident = invitationBubblePosition({ x: 190, y: 350, visible: true }, size, viewport, obstacles);
   assert.equal(aboveResident.guide, false);
   assert.ok(aboveResident.top + aboveResident.height < 350);
+  assert.equal(invitationBubblePosition(null,size,viewport,[{left:0,top:0,right:390,bottom:640}]),null);
 });
 
 test('主画面は住民の投影位置へふきだしを置き、別画面の音声を止めない', () => browser(({ elements }) => {
@@ -279,15 +298,15 @@ test('主画面は住民の投影位置へふきだしを置き、別画面の�
   const joystick = new FakeElement('div');
   joystick.rect = { left: 0, top: 0, right: 1280, bottom: 460, width: 1280, height: 460 };
   elements.set('joyZone', joystick);
-  context.updateInvitation(.016, 1000.5);
+  context.updateInvitation(.016, 1250);
   assert.ok(Number.parseFloat(bubble.style.top) >= 466);
   context.camera.lookAt(-30, 1, -30);
-  context.updateInvitation(.016, 1000.7);
+  context.updateInvitation(.016, 1251);
   assert.equal(bubble.dataset.guide, 'true');
   elements.delete('joyZone');
   const previousStops = s.stopped;
   voice.say('ずかん'); context.ui.panelOpen = true;
-  context.updateInvitation(.016, 1001);
+  context.updateInvitation(.016, 1252);
   assert.equal(s.stopped, previousStops);
   context.ui.panelOpen = false; context.updateInvitation(.016, 40000);
   const callStops = s.stopped;

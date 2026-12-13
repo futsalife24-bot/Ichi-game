@@ -14,6 +14,8 @@
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="src/island-polish.css">
+  <link rel="stylesheet" href="src/portrait.css">
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
@@ -45,6 +47,7 @@
     </div>
 
     <div id="sideBtns">
+      <button id="btnBag" class="side-btn" aria-label="リュックを ひらく" aria-haspopup="dialog"><span class="side-emoji">🎒</span><span class="side-label">リュック</span></button>
       <button id="btnAdventure" class="side-btn hidden" aria-label="ぼうけん"><span class="side-emoji">⛵</span><span class="side-label">ぼうけん</span></button>
       <button id="btnZukan" class="side-btn" aria-label="ずかん"><span class="side-emoji">📖</span><span class="side-label">ずかん</span><span class="badge hidden">!</span></button>
       <button id="btnCloset" class="side-btn" aria-label="きせかえ"><span class="side-emoji">👕</span><span class="side-label">きせかえ</span></button>
@@ -61,8 +64,8 @@
     <div id="helpActions" class="hidden"><button id="helpGo">🍎 いっしょに さがす</button><button id="helpWalk">🌳 あとで つづける</button></div>
     <div id="timeNotice" class="hidden" role="status"></div>
     <button id="btnQuestHint" class="hidden" aria-label="ヒントをもらう">💡 ヒント</button>
-    <button id="helpReturn" class="hidden">🐥 おてつだい</button>
-    <button id="helpQuiz" class="hidden">🎈 みつける あそび</button>
+    <button id="helpReturn" class="hidden">🐥 <span>おてつだい</span></button>
+    <button id="helpQuiz" class="hidden">🎈 <span>みつける あそび</span></button>
     <div id="adventureActions" class="hidden"><button id="adventureGo">🌼 いっしょに さがす</button><button id="adventurePause">🌳 あとで つづける</button></div>
     <button id="adventureBack" class="hidden">⛵ もとの しまへ</button>
 
@@ -93,7 +96,7 @@
       <button id="btnQuickPlay" class="remake-btn">🐰 このこで すぐ あそぶ</button>
       <button id="btnRemake" class="remake-btn">✏️ つくりなおす</button>
     </div>
-    <p class="parents">おうちの かたへ：よこむき で あそびます。おとが でます。</p>
+    <p class="parents">たてでも よこでも あそべます。おとが でます。</p>
     <p class="credit">こえ：Google Gemini 3.8 Flash TTS / Cleo</p>
     <div class="parent-actions">
       <button id="btnProfiles" class="remake-btn">あそぶこを えらぶ</button>
@@ -174,10 +177,12 @@
   <div id="recordsPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="recordsHeading">
     <section class="help-sheet">
       <div class="records-head"><h2 id="recordsHeading">活動記録</h2><button id="recordsClose" type="button">もどる</button></div>
-      <p class="records-note">途中終了は不正解に数えません。ヒントはゲーム内の支援です。</p>
+      <p class="records-note">好きな遊びから何度でも。お子さんと話すきっかけにお使いください。</p>
+      <div id="learningOverview"></div>
+      <h3>第一島で見つけたもの</h3>
       <details class="records-guide"><summary>記録の見方・対象</summary>
-      <p>自由遊びの「みつける あそび」の記録です。お手伝い・学校は含みません。追加前の成績は推測して埋めません。</p>
-      <p>ゲーム外での手助けは分かりません。出題設定は問題の設定で、能力のランクではありません。色・形・数・ひらがなは、分野ごとの新しい記録に合わせて難しさを自動調整します。おうちの方の固定設定を優先し、変更は次の活動から使います。「遊びの設定」で内容を確認できます。</p>
+      <p>下の表は第一島の「みつける あそび」と、住民に誘われた色・形・鳴き声さがしの合計です。途中終了は不正解に数えません。記録を始める前の様子は推測しません。</p>
+      <p>ヒントはゲーム内で出したものだけを数えます。出題設定と固定・自動の切り替えは「遊びの設定」で確認できます。</p>
       <p>記録がないことは、苦手という意味ではありません。</p>
       </details>
       <div id="recordsList"></div>
@@ -186,16 +191,17 @@
   <div id="playSettingsPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="playSettingsHeading">
     <section class="help-sheet">
       <div class="records-head"><h2 id="playSettingsHeading">いまの子の遊びの設定</h2><button id="settingsClose">もどる</button></div>
-      <p>第一島の「みつける あそび」は、分野ごとの遊びの記録で難しさを調整します。星の数には連動しません。固定設定がある分野は、そちらを優先します。学校・お手伝いには適用しません。</p>
+      <p>第一島の色・形・数を調整できます。言葉の難しさは第二・第三島のひらがな、ヒントは第一島の鳴き声さがしに使います。</p>
       <p id="adaptiveStatus" role="status"></p>
-      <details><summary>自動調整のしくみ</summary><p>はじめは設定1から。直近8回、同じ設定でヒントを使わずに完了すると、一段階先へ進みます。色・形・ひらがなは目標3種類以上をそれぞれ接触1回で、数は2種類以上の個数を必要な分だけ集めた記録を使います。色・形・ひらがなで、直近4回のうち3回以上、違うものへの接触が2回以上あった時は一段階戻します。中断・聞き直し・ゆっくり遊ぶこと・ヒントだけでは下げません。数は間違いを測れないため自動では下げず、鳴き声は調整しません。変更は次の活動から。端末に残るゲーム用の記録で、能力の判定ではありません。</p></details>
-      <details><summary>出題設定の内容</summary><p>色：扱う色が4／6／7／8種類。形：4／5種類。数：集める数が2〜3／3〜4／4〜5／5〜6個。ひらがな：扱う文字が5／10／15種類。鳴き声の内容は変わりません。年齢や能力のランクではありません。</p></details>
+      <details><summary>自動調整のしくみ</summary><p>第一島は同じ設定で直近８回、ヒントなしで完了した遊びを見ます。色と形は目標３種類以上にそれぞれ１回で触れたら、数は２種類以上の個数（最初は１個だけ）を集めたら一段階進みます。色・形で直近４回のうち３回以上、違うものに２回以上触れたら一段階戻ります。</p>
+      <p>学校と島の復習は遊び別です。自動で選ばれた同じ段階で直近４回、２種類以上をやり直さずに終えると一段階進みます。４回中３回以上で２回以上やり直したら一段階戻ります。学校は次の出題から、復習はメニューで遊びを選び直した時から変わります。中断・聞き直し・時間・ヒントだけでは下げません。星の数や年齢は使いません。</p></details>
+      <details><summary>出題設定の内容</summary><p>色は３・４・６・８色から、形は３・５種類から選びます。数は１個から始め、最大10個。ひらがなは「あ」から３・５・15文字の範囲で、第二島は５文字までです。鳴き声の内容は変わりません。学校・お手伝い・ほかの復習にはこの固定設定を使いません。</p></details>
       <table class="settings-table"><thead><tr><th scope="col">分野</th><th scope="col">難しさ</th><th scope="col">ヒント</th></tr></thead><tbody id="settingsRows"></tbody></table>
-      <p>ヒントはどちらの設定でも💡ボタンで出せます。自動は従来どおりのタイミングです。変更は次の活動から使います。</p>
+      <p>第一島では💡を押すとヒントが出ます。自動では18秒たった時や、違うものに２回触れた時にも案内します。</p>
       <h3>固定設定の次の遊び方</h3>
       <p>提案を選び「保存する」を押した時だけ変更します。今の設定を続けても大丈夫です。</p>
       <table class="record-table suggestion-table"><thead><tr><th scope="col">遊び</th><th scope="col">記録からの案内</th><th scope="col">選択</th></tr></thead><tbody id="suggestionRows"></tbody></table>
-      <details><summary>提案の見方と限界</summary><p>固定した設定で、新しく記録した直近8回の完了を見ます。すべてゲーム内ヒントなし・対象への接触1回で、目標が3種類以上の場合に一段階上を提案します。この数字はゲーム用の試作条件で、発達や能力の基準ではありません。保護者の声かけは検出できません。中断・聞き直し・反応の速さでは難しさを下げません。数集めと鳴き声は難化の提案対象外です。設定変更後は新しい記録を待ちます。</p></details>
+      <details><summary>色・形の提案の見方</summary><p>固定した設定での新しい８回を見ます。ヒントなしで、それぞれ１回の接触で完了し、目標が３種類以上の場合に一段階上を提案します。ご家族の手助けは検出できません。発達や能力の判定には使えません。</p></details>
       <p id="settingsMessage" role="status"></p>
       <div class="help-choices"><button id="settingsApply">保存する</button></div>
     </section>
@@ -296,11 +302,6 @@
         <button id="makerNext">つぎへ ▶</button>
       </div>
     </div>
-  </div>
-
-  <div id="rotate" class="screen">
-    <div class="rotate-icon">📱</div>
-    <p>よこに してね</p>
   </div>
 
   <noscript>JavaScript を オンに してね</noscript>

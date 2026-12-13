@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>八島の画面と軽量化の確認</title>
+<style>
+  body{margin:0;background:#edf3ed;color:#254438;font:15px sans-serif}
+  h1{font-size:20px;margin:12px}
+  p{margin:8px 12px}
+  nav{display:flex;flex-wrap:wrap;gap:8px;margin:8px 12px;align-items:center}
+  button,select,input{min-height:44px;font:inherit}
+  button{border:1px solid #688d7b;border-radius:8px;background:white;padding:7px 12px;cursor:pointer}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #2e7e68}
+  label{display:inline-flex;gap:6px;align-items:center}
+  iframe{display:block;border:1px solid #668477;background:white;margin:12px}
+  pre{white-space:pre-wrap;overflow:auto;margin:12px;padding:12px;background:#fff;border:1px solid #c6d8cc}
+</style>
+<h1>八島の画面と軽量化の確認</h1>
+<p>一時データで動く実ゲームです。島を選ぶとゲームを読み直します。同じ端末と操作で「変更前」「変更後」を計測してください。</p>
+<nav id="islands" aria-label="島の切り替え"></nav>
+<nav>
+  <label>画面サイズ <select id="size" aria-label="画面サイズ">
+    <option value="844x390">844×390</option><option value="390x844">390×844</option>
+    <option value="667x375">667×375</option><option value="375x667">375×667</option>
+    <option value="568x320">568×320</option><option value="320x568">320×568</option>
+    <option value="1280x720">1280×720</option><option value="768x1024">768×1024</option>
+  </select></label>
+  <button id="start">ゲームを開始</button>
+  <button id="inspect">操作ボタンを確認</button>
+  <label>検査開始 <select id="fromIsland" aria-label="検査開始"></select></label>
+  <button id="sweep">全島を縦横8サイズで確認</button>
+  <label><input type="checkbox" id="insets">390×844と844×390で切り欠きを再現</label>
+  <label>計測名 <input id="label" value="現行" aria-label="計測名"></label>
+  <button id="measure">8秒間を計測</button>
+</nav>
+<iframe id="game" title="確認用の実ゲーム" src="../?dev=all&amp;month=4"></iframe>
+<p><a href="./world-play-review.html">実物活動の開始・停止・歩行確認</a>は既存の検証ページで行えます。</p>
+<pre id="status" aria-live="polite">ゲームを読み込んでいます。</pre>
+<pre id="checks" hidden></pre>
+<pre id="records" aria-label="計測記録">計測記録はまだありません。</pre>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+<script type="module">
+import {INVITATION_WORLD_PLACES} from '../src/learning-invitation-world.js';
+import {Vector3} from 'three';
+const frame=document.querySelector('#game');
+const status=document.querySelector('#status');
+const records=document.querySelector('#records');
+const sizes=document.querySelector('#size');
+const fromIsland=document.querySelector('#fromIsland');
+const islandButtons=[];
+const scenarios=['all','second','forest','workshop','market','nature','expedition','festival'];
+let selectedIsland=1,measuring=false;
+function unlockControls(){measuring=false;sizes.disabled=false;for(const button of islandButtons)button.disabled=false;}
+frame.addEventListener('load',()=>{if(measuring){unlockControls();status.textContent='ゲームの読み直しで計測を中止しました。';}});
+const history=[];
+const game=()=>frame.contentWindow?.__game;
+const rectData=r=>({x:Math.round(r.x),y:Math.round(r.y),幅:Math.round(r.width),高さ:Math.round(r.height)});
+const insets=document.querySelector('#insets');
+function safeArea(){
+  const cutouts={'390x844':[47,0,34,0], '844x390':[0,47,21,47]};
+  return insets.checked ? cutouts[sizes.value] : null;
+}
+function setSize(){
+  const [width,height]=sizes.value.split('x').map(Number);
+  frame.style.width=`${width}px`;frame.style.height=`${height}px`;
+  const style=frame.contentDocument?.documentElement.style;
+  const safe=safeArea();
+  for(const [i,side] of ['t','r','b','l'].entries()){
+    if(safe)style?.setProperty('--safe-'+side,safe[i]+'px');
+    else style?.removeProperty('--safe-'+side);
+  }
+}
+insets.onchange=setSize;
+frame.addEventListener('load',setSize);
+sizes.addEventListener('change',()=>{setSize();status.textContent=`画面を ${sizes.value} に変更しました。`;});
+setSize();
+for(let index=0;index<8;index++){
+  fromIsland.add(new Option('第'+(index+1)+'島から',String(index+1)));
+  const button=document.createElement('button');
+  button.textContent=`第${index+1}島`;
+  button.addEventListener('click',()=>{
+    if(measuring)return;
+    selectedIsland=index+1;
+    frame.src=`../?dev=${scenarios[index]}&month=4`;
+    status.textContent=`第${selectedIsland}島を読み込んでいます。ゲームを開始してください。`;
+  });
+  islandButtons.push(button);
+  document.querySelector('#islands').append(button);
+}
+document.querySelector('#start').addEventListener('click',()=>{
+  const button=frame.contentDocument?.querySelector('#btnPlay');
+  if(!button){status.textContent='開始ボタンの読み込み待ちです。';return;}
+  if(!frame.contentDocument.querySelector('#title')?.classList.contains('hidden'))button.click();
+  status.textContent=`第${selectedIsland}島の開始操作をしました。`;
+});
+function inspect(){
+  const doc=frame.contentDocument;
+  if(!doc)return{状態:'ゲームの読み込み待ち'};
+  const viewport={width:doc.defaultView.innerWidth,height:doc.defaultView.innerHeight};
+  const scope=[...doc.querySelectorAll('[aria-modal="true"], #panel')].find(el=>el.getClientRects().length) || doc;
+  const controls=[...scope.querySelectorAll('button, summary, [role="button"], #joyZone, #pills .pill, #placeLabel, #subtitle.show, .world-activity-heading, .world-activity-feedback')].filter(element=>{
+    if(element.closest('#developerPanel, details:not([open]) .world-activity-help-body'))return false;
+    const rect=element.getBoundingClientRect(),style=doc.defaultView.getComputedStyle(element);
+    return rect.width>0&&rect.height>0&&style.visibility!=='hidden'&&style.opacity!=='0';
+  }).map(element=>({
+    名前:element.getAttribute('aria-label')||element.textContent?.trim().slice(0,24)||element.id||element.tagName,
+    id:element.id||null,rect:element.getBoundingClientRect(),操作:element.matches('button, summary, [role="button"], #joyZone'),
+    一覧枠:element.closest('#panel:not(.island-picker):not(.bag-picker) #panelGrid, .world-activity-help-body')?.getBoundingClientRect(),
+  }));
+  const small=controls.filter(item=>item.操作&&(item.rect.width<44||item.rect.height<44))
+    .map(item=>({名前:item.名前,id:item.id,矩形:rectData(item.rect)}));
+  // ずかん・きせかえ・補助の一覧は上下にスクロールできる。横にはみ出す場合は引き続き報告。
+  const [top,right,bottom,left]=safeArea()??[0,0,0,0];
+  const outside=controls.filter(item=>item.rect.left<left||item.rect.right>viewport.width-right||
+    (item.一覧枠??item.rect).top<top||(item.一覧枠??item.rect).bottom>viewport.height-bottom)
+    .map(item=>({名前:item.名前,id:item.id,矩形:rectData(item.rect)}));
+  const overlap=[];
+  for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
+    const a=controls[i],b=controls[j];
+    const width=Math.min(a.rect.right,b.rect.right)-Math.max(a.rect.left,b.rect.left);
+    const height=Math.min(a.rect.bottom,b.rect.bottom,a.一覧枠?.bottom??Infinity,b.一覧枠?.bottom??Infinity)
+      -Math.max(a.rect.top,b.rect.top,a.一覧枠?.top??0,b.一覧枠?.top??0);
+    if(width>1&&height>1)overlap.push({操作:[a.名前,b.名前],重なり:{幅:Math.round(width),高さ:Math.round(height)}});
+  }
+  return{表示中の操作数:controls.filter(item=>item.操作).length,'44px未満':small,画面外にはみ出す操作:outside,
+    画面外にはみ出す件数:outside.length,操作同士の重なり:overlap};
+}
+document.querySelector('#inspect').addEventListener('click',()=>{
+  const result={島:Number(frame.contentDocument.body.dataset.island),画面:sizes.value,場所:game()?.place??null,操作:inspect()};
+  status.textContent=JSON.stringify(result,null,2);
+});
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let hiddenAt=document.hidden?performance.now():null,backgroundMs=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)hiddenAt=performance.now();
+  else if(hiddenAt!==null){backgroundMs+=performance.now()-hiddenAt;hiddenAt=null;}
+});
+const visibleTime=()=>(hiddenAt??performance.now())-backgroundMs;
+async function waitFor(ready,step){
+  const deadline=visibleTime()+60000;
+  while(document.hidden||!ready()){
+    if(document.hidden){
+      await new Promise(resolve=>document.addEventListener('visibilitychange',resolve,{once:true}));
+      continue;
+    }
+    if(visibleTime()>deadline)throw Error(step+'を確認できませんでした。');
+    await delay(200);
+  }
+}
+document.querySelector('#sweep').onclick=async()=>{
+  if(measuring)return;
+  const original=sizes.value,checks=document.querySelector('#checks'),issues=[];
+  const find=selector=>frame.contentDocument.querySelector(selector);
+  const visible=selector=>find(selector)?.getClientRects().length;
+  let count=0,hiddenDuringLoad=false;
+  function noteVisibility(){if(document.hidden)hiddenDuringLoad=true;}
+  document.addEventListener('visibilitychange',noteVisibility);
+  async function check(label){
+    const instance=game(),place=instance.place,activity=instance.learning.activity?.id;
+    const carried=()=>JSON.stringify([instance.learning.worldPresenter.carry,instance.help.state.collected]);
+    const carry=carried();
+    for(const option of sizes.options){
+      await waitFor(()=>true,'検査タブの表示');
+      sizes.value=option.value;setSize();
+      status.textContent=label+' '+sizes.value+' を確認中';
+      await delay(350);
+      // おだいの はいりぐちの うごきが おわってから、ふだんの おきばを はかる。
+      const card=find('#questCard');
+      if(card?.getClientRects().length){
+        const entering=card.getAnimations().filter(animation=>animation.playState==='running'&&Number.isFinite(animation.effect.getComputedTiming().endTime));
+        await Promise.all(entering.map(animation=>animation.finished.catch(()=>{})));
+      }
+      await new Promise(resolve=>frame.contentWindow.requestAnimationFrame(resolve));
+      const result=inspect();
+      const grid=find('#panelGrid');
+      const missed=label==='島選択' && (grid.children.length!==8 || grid.scrollHeight>grid.clientHeight+1);
+      const errors=[...result['44px未満'],...result.画面外にはみ出す操作,...result.操作同士の重なり];
+      // スクロール枠の外は描かれない。末尾も実際に表示し、隠れや重なりを検査する。
+      const list=find('.world-activity-help[open] .world-activity-help-body, #panel:not(.hidden,.island-picker,.bag-picker) #panelGrid');
+      if(list?.getClientRects().length){
+        const start=list.scrollTop;
+        list.scrollTop=list.scrollHeight;
+        const last=list.querySelector('button:last-of-type'),bounds=list.getBoundingClientRect();
+        const r=last?.getBoundingClientRect();
+        if(!r || r.top<bounds.top-1 || r.bottom>bounds.bottom+1)errors.push('一覧の末尾まで届かない');
+        if(list.scrollTop!==start)errors.push(...inspect().操作同士の重なり);
+        list.scrollTop=start;
+      }
+      const win=frame.contentWindow;
+      if(instance!==game()||place!==instance.place||activity!==instance.learning.activity?.id||
+        carry!==carried())errors.push('回転後に場所・活動・持ち物が変化');
+      if(Math.abs(instance.camera.aspect-win.innerWidth/win.innerHeight)>.001)errors.push('カメラの縦横比が不一致');
+      if(label.endsWith('会話')&&!visible('.learning-invitation-choices'))errors.push('会話が消えた');
+      if(label==='中断'&&!visible('#timeContinue'))errors.push('中断画面が消えた');
+      const caption=find('#subtitle.show');
+      if(caption && caption.clientHeight>find('#subText').clientHeight+32)errors.push('字幕の余白が大きすぎる');
+      if(missed)errors.push('8枚が収まりません');
+      if(!result.表示中の操作数)errors.push('操作なし');
+      if(errors.length)issues.push([label,sizes.value,errors]);
+      count++;
+      checks.textContent=count+'画面を確認、要確認 '+issues.length+'画面\n'+JSON.stringify(issues);
+    }
+  }
+  const nav=document.querySelectorAll('nav');
+  for(const el of [...nav,frame])el.inert=true;
+  checks.hidden=false;
+  try{
+    for(const [i,scenario] of scenarios.entries()){
+      if(i+1<Number(fromIsland.value))continue;
+      await waitFor(()=>true,'検査タブの表示');
+      selectedIsland=i+1;
+      hiddenDuringLoad=document.hidden;
+      status.textContent='第'+selectedIsland+'島を読み込み中';
+      sizes.value=original;setSize();
+      const old=frame.contentDocument;
+      frame.src='../?dev='+scenario+'&month=4';
+      await waitFor(()=>old!==frame.contentDocument && game()&&!frame.contentDocument.hidden&&!find('#btnPlay').disabled,'起動');
+      if(visible('#title'))find('#btnPlay').click();
+      await waitFor(()=>Number(frame.contentDocument.body.dataset.island)===selectedIsland,'島の表示');
+      await delay(950);
+      if(visible('#harborErrandsPanel')){
+        await check('港の掲示板');
+        find('#harborErrandsClose').click();
+      }
+      await waitFor(()=>visible('#btnIslands')&&!visible('#harborErrandsPanel'),'散歩');
+      await check('第'+selectedIsland+'島');
+      if(i===0){
+        for(const [index,label] of ['図鑑','着せ替え'].entries()){
+          find('#btnBag').click();
+          await waitFor(()=>visible('.bag-picker .card'),'リュック');
+          if(index===0)await check('リュック');
+          find('#panelGrid').children[index].click();
+          await waitFor(()=>visible('#panelTabs .tab'),label);
+          await check(label);
+          find('#panelClose').click();
+        }
+        find('#helpReturn').click();
+        await waitFor(()=>visible('#helpAccept'),'お手伝いの開始');
+        find('#helpAccept').click();
+        await check('第一島の収集');
+        for(let n=1;n<=2;n++){
+          find('#growthControls button:last-child').click();
+          await waitFor(()=>game().help.state.collected.length===n,'りんごの収集');
+        }
+        await check('第一島の配達');
+        find('#growthControls button:last-child').click();
+        await waitFor(()=>visible('#helpAgain'),'配達完了');
+        find('#helpFree').click();
+        await waitFor(()=>visible('#helpQuiz'),'自由遊び');
+        find('#helpQuiz').click();
+        await waitFor(()=>visible('#btnQuestHint'),'ヒント');
+        await check('第一島の探索');
+        find('#btnHome').click();
+        await waitFor(()=>visible('#timeContinue'),'中断');
+        await check('中断');
+        find('#timeContinue').click();
+        await waitFor(()=>visible('#btnQuestHint'),'再開');
+      }
+      if(i===1){
+        const start=game().player.pos.y;
+        find('#btnJump').dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{bubbles:true}));
+        await waitFor(()=>game().player.pos.y>start+.1,'ジャンプ');
+      }
+      if(i>=2){
+        // 開発用の一時データで住民のそばへ移動し、画面の選択肢から実物活動へ入る。
+        const {environment,scene}=game();
+        const origin=(environment.group??environment.scene??scene).getWorldPosition(new Vector3());
+        const [x,z]=INVITATION_WORLD_PLACES[selectedIsland].resident;
+        game().warp(origin.x+x,origin.z+z+1);
+        await waitFor(()=>visible('#btnResidentTalk'),'はなす');
+        await check('第'+selectedIsland+'島の住民前');
+        find('#btnResidentTalk').click();
+        find('.learning-invitation-card button').click();
+        await waitFor(()=>visible('.learning-invitation-choices'),'おさそい');
+        await check('第'+selectedIsland+'島の会話');
+        find('.learning-invitation-choices button:last-child').click();
+        await waitFor(()=>visible('.world-activity-hud')&&game().learning.worldActive,'実物活動');
+        await check('第'+selectedIsland+'島の活動');
+        if(!find('.world-activity-help').open)find('.world-activity-help summary').click();
+        await waitFor(()=>visible('.world-activity-help-body'),'活動の補助');
+        await check('第'+selectedIsland+'島の補助');
+        const quit=[...frame.contentDocument.querySelectorAll('.world-activity-hud button')].find(el=>el.textContent==='やめる');
+        quit.click();
+        await waitFor(()=>visible('#btnIslands'),'活動からの復帰');
+      }
+    }
+    find('#btnIslands').click();
+    await waitFor(()=>visible('.island-picker .card'),'島選択');
+    await check('島選択');
+    status.textContent='第'+fromIsland.value+'島から第８島までの確認が終わりました。';
+  }catch(error){
+    status.textContent+=' 中断 '+error.message+JSON.stringify({場所:game()?.place,表示:frame.contentDocument.visibilityState,
+      途中で非表示:hiddenDuringLoad,タイトル:!!visible('#title'),案内:find('#subText')?.textContent});
+  }
+  finally{
+    document.removeEventListener('visibilitychange',noteVisibility);
+    sizes.value=original;setSize();
+    for(const el of [...nav,frame])el.inert=false;
+  }
+};
+function percentile(sorted,fraction){return Number(sorted[Math.min(sorted.length-1,Math.floor(sorted.length*fraction))]?.toFixed(2)??0);}
+document.querySelector('#measure').addEventListener('click',()=>{
+  if(measuring)return;
+  const startedGame=game();
+  if(!startedGame||!frame.contentDocument.querySelector('#title')?.classList.contains('hidden')){
+    status.textContent='ゲームの開始後に計測してください。';return;
+  }
+  measuring=true;
+  sizes.disabled=true;
+  for(const button of islandButtons)button.disabled=true;
+  const label=document.querySelector('#label').value.trim()||'名称なし';
+  const island=selectedIsland,size=sizes.value,place=startedGame.place;
+  const viewport=`${frame.contentWindow.innerWidth}x${frame.contentWindow.innerHeight}`;
+  const position=startedGame.player?.pos?.toArray();
+  const before=startedGame.renderInfo;
+  const intervals=[];
+  const requestFrame=frame.contentWindow.requestAnimationFrame.bind(frame.contentWindow);
+  let start=null,previous=null;
+  status.textContent=`${label}：第${island}島、${size}、${place} を8秒間計測中です。`;
+  function sample(now){
+    if(start===null){start=now;previous=now;requestFrame(sample);return;}
+    intervals.push(now-previous);previous=now;
+    if(now-start<8000){requestFrame(sample);return;}
+    const sorted=intervals.slice().sort((a,b)=>a-b),duration=now-start;
+    const current=game();
+    const endViewport=`${frame.contentWindow.innerWidth}x${frame.contentWindow.innerHeight}`;
+    const same=selectedIsland===island&&sizes.value===size&&endViewport===viewport&&
+      current===startedGame&&current?.place===place;
+    const result={計測名:label,島:island,画面:size,場所:place,
+      開始時の位置:position,終了時の場所:current?.place??null,終了時の位置:current?.player?.pos?.toArray()??null,
+      条件一致:same,開始時の画面実寸:viewport,終了時の画面実寸:endViewport,
+      経過秒:Number((duration/1000).toFixed(2)),
+      フレーム数:intervals.length,推定FPS:Number((intervals.length*1000/duration).toFixed(1)),
+      フレーム間隔p50ms:percentile(sorted,.5),フレーム間隔p95ms:percentile(sorted,.95),
+      描画情報:{開始:before,終了:current?.renderInfo??null},操作:inspect(),
+      注意:'実ゲームのブラウザー表示間隔を計測。実端末のGPU処理時間や消費電力ではありません。'};
+    history.push(result);records.textContent=JSON.stringify(history,null,2);
+    status.textContent=`${label} の計測が終わりました。次の計測名と同じ操作で比較してください。`;
+    unlockControls();
+  }
+  requestFrame(sample);
+});
+</script>
+</html>

@@ -1,47 +1,50 @@
 import { activityById } from './island-activities.js';
+import { ACTIVITY_PATH } from './activity-path.js';
+import { activityCost } from './learning-growth.js';
 
 // しまの すみかの ものを つかう あそびだけを さそう。
+const invite = (id, story) => ({id, domain:ACTIVITY_PATH[id].domain, story});
 export const INVITATION_CHOICES = Object.freeze({
   1: [
-    { id:'I01-H01', domain:'count', story:'ひよこに りんごを ふたつ とどけたいんだ。いっしょに かぞえて おしえてね。' },
-    { id:'I01-Q01', domain:'color', story:'ふうせんが まっているよ。あかい ふうせんを みつけてね。' },
-    { id:'I01-Q03', domain:'shape', story:'まるい ものを いっしょに さがそう。' },
-    { id:'I01-Q04', domain:'language', story:'どうぶつの こえを きいて だれか おしえてね。' },
+    invite('I01-H01', 'ひよこに りんごを ふたつ とどけたいんだ。いっしょに かぞえて おしえてね。'),
+    invite('I01-Q01', 'ふうせんが まっているよ。あかい ふうせんを みつけてね。'),
+    invite('I01-Q03', 'まるい ものを いっしょに さがそう。'),
+    invite('I01-Q04', 'どうぶつの こえを きいて だれか おしえてね。'),
   ],
   2: [
-    { id:'I02-H02', domain:'count', story:'おおきな きの りんごが おちたよ。かごへ いれてね。' },
-    { id:'I02-Q02', domain:'color', story:'きの りんごが すき？ がっこうの かごに あかい ものを あつめよう。' },
-    { id:'I02-Q03', domain:'language', story:'がっこうの カードを みて おなじ もじを さがそう。' },
+    invite('I02-H02', 'おおきな きの りんごが おちたよ。かごへ いれてね。'),
+    invite('I02-Q02', 'きの りんごが すき？ がっこうの かごに あかい ものを あつめよう。'),
+    invite('I02-Q03', 'がっこうの カードを みて おなじ もじを さがそう。'),
   ],
   3: [
-    { id:'I03-H03', domain:'count', story:'かえるさんに はっぱを みっつ とどけたいんだ。' },
-    { id:'I03-H01', domain:'color', story:'あかい はなを えらんで おうちへ とどけてね。' },
-    { id:'I03-Q03', domain:'language', story:'パンやさんの りんご、えいごでは なんて いうかな。' },
+    invite('I03-H03', 'かえるさんに はっぱを みっつ とどけたいんだ。'),
+    invite('I03-H01', 'あかい はなを えらんで おうちへ とどけてね。'),
+    invite('I03-Q03', 'パンやさんの りんご、えいごでは なんて いうかな。'),
   ],
   4: [
-    { id:'I04-H01', domain:'shape', story:'おうちの やねと かべを くみたてて おしえてね。' },
-    { id:'I04-Q02', domain:'color', story:'こうさくの つくえで あかと あおを ならべよう。' },
-    { id:'I04-Q04', domain:'count', story:'こうさくの みほんと おなじ かずを そろえてね。' },
+    invite('I04-H01', 'おうちの やねと かべを くみたてて おしえてね。'),
+    invite('I04-Q02', 'こうさくの つくえで あかと あおを ならべよう。'),
+    invite('I04-Q04', 'こうさくの みほんと おなじ かずを そろえてね。'),
   ],
   5: [
-    { id:'I05-Q02', domain:'count', story:'おみせの おやつを ふたりに わける しかたを おしえてね。' },
-    { id:'I05-Q03', domain:'language', story:'おみせの えの リストを みて おかいものを しよう。' },
-    { id:'I05-H02', domain:'count', story:'おきゃくさんへ ひとつずつ とどけたいんだ。' },
+    invite('I05-Q02', 'おみせの おやつを ふたりに わける しかたを おしえてね。'),
+    invite('I05-Q03', 'おみせの えの リストを みて おかいものを しよう。'),
+    invite('I05-H02', 'おきゃくさんへ ひとつずつ とどけたいんだ。'),
   ],
   6: [
-    { id:'I06-Q02', domain:'shape', story:'かだんの はなに みずを あげて、かわる ようすを みよう。' },
-    { id:'I06-Q03', domain:'count', story:'じっけんの おもりを くらべて おしえてね。' },
-    { id:'I06-H02', domain:'count', story:'はたけの やさいを とって とどけよう。' },
+    invite('I06-Q02', 'かだんの はなに みずを あげて、かわる ようすを みよう。'),
+    invite('I06-Q03', 'じっけんの おもりを くらべて おしえてね。'),
+    invite('I06-H02', 'はたけの やさいを とって とどけよう。'),
   ],
   7: [
-    { id:'I07-Q02', domain:'shape', story:'そらの はしを とおる みちを えの ちずで さがそう。' },
-    { id:'I07-H02', domain:'count', story:'テントへ はこぶ にもつを ふたつに わけてね。' },
-    { id:'I07-H01', domain:'language', story:'そらの ぼうけんを えの じゅんばんで おしえてね。' },
+    invite('I07-Q02', 'そらの はしを とおる みちを えの ちずで さがそう。'),
+    invite('I07-H02', 'テントへ はこぶ にもつを ふたつに わけてね。'),
+    invite('I07-H01', 'そらの ぼうけんを えの じゅんばんで おしえてね。'),
   ],
   8: [
-    { id:'I08-H01', domain:'language', story:'おまつりの じゅんびを して、みんなに きもちを はなそう。あとで かざりを みに こられるよ。' },
-    { id:'I08-Q02', domain:'shape', story:'みんなが とおれる いすの ならべかたを おしえてね。あとで ならべた いすを みに こられるよ。' },
-    { id:'I08-Q03', domain:'count', story:'おまつりの みんなと おなじ かずの いすを あつめよう。' },
+    invite('I08-H01', 'おまつりの じゅんびを して、みんなに きもちを はなそう。あとで かざりを みに こられるよ。'),
+    invite('I08-Q02', 'みんなが とおれる いすの ならべかたを おしえてね。あとで ならべた いすを みに こられるよ。'),
+    invite('I08-Q03', 'おまつりの みんなと おなじ かずの いすを あつめよう。'),
   ],
 });
 
@@ -73,7 +76,12 @@ export function chooseLearningInvitations(island, observations, progress, previo
   const recent=pool.find(candidate=>candidate.id===progress?.completed?.at(-1));
   const recentAssets=recent ? activityById(recent.id).assets : [];
   const sharedInterest=candidate=>recent && candidate.domain!==recent.domain && activityById(candidate.id).assets.some(asset=>MEANINGFUL_ASSETS.has(asset)&&recentAssets.includes(asset));
-  const score = candidate => (counts[candidate.domain]?.started ?? 0) * 10 + (completed.has(candidate.id) ? 4 : 0) - (sharedInterest(candidate) ? 6 : 0);
+  const score = candidate => {
+    const domain = candidate.domain;
+    const seen = counts[domain]?.completed ?? counts[domain]?.started ?? 0;
+    return Math.min(3, seen) * 10 + activityCost(progress, candidate.id)
+      + (completed.has(candidate.id) ? 2 : 0) - (sharedInterest(candidate) ? 6 : 0);
+  };
   const sorted = [...pool].sort((a,b) => score(a) - score(b) || pool.indexOf(a) - pool.indexOf(b));
   const first = sorted[0];
   const second = sorted.find(item => item.domain !== first.domain) ?? sorted[1];

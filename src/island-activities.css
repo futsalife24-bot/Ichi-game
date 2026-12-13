@@ -1,5 +1,7 @@
 .island-activity-menu { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 16px; }
 .island-activity-menu button { font-size:17px; min-height:56px; text-align:left; }
+.island-activity-menu .island-pick { background:#effbf1; border-color:#278167; }
+.island-pick-label { display:block; font-size:14px; margin-top:4px; color:#17624e; }
 .island-activity-guide { display:flex;justify-content:center;gap:12px;flex-wrap:wrap;font-size:17px;margin:6px 0; }
 .island-activity-guide button { background:#e9f5ec;border-radius:12px;padding:4px 10px;font-size:16px;min-height:44px; }
 .island-activity-guide button.active { background:#167296;color:white; }

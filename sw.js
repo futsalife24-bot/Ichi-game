@@ -1,19 +1,25 @@
 // オフラインでも あそべるように ファイルを キャッシュする
-const VERSION = 'kirakira-v64-world-play';
+const VERSION = 'kirakira-v70-portrait';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
+  './src/island-presentation.js',
+  './src/island-polish.css',
+  './src/portrait.css',
   './manifest.webmanifest',
   './vendor/three.module.js',
   './vendor/three.core.js',
   './src/main.js',
+  './src/play-controls.js',
   './src/landmark-play.js',
   './src/landmark-play-ui.js',
   './src/landmark-play.css',
   './src/render-budget.js',
   './src/island-rules.js',
   './src/island-learning.js',
+  './src/activity-path.js',
+  './src/learning-growth.js',
   './src/world-activity.js',
   './src/world-activity.css',
   './src/growth-controls.js',

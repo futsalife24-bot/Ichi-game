@@ -33,7 +33,8 @@ export function invitationBubblePosition(anchor, size, viewport, obstacles = [])
       if (box) return { ...box, guide: true };
     }
   }
-  return { left: edge, top: edge, width, height, guide: true };
+  // おけない ときも「はなす」は のこし、ほかの ボタンを ふさがない。
+  return null;
 }
 
 export class LearningInvitation {
@@ -215,6 +216,8 @@ export class LearningInvitation {
     if (!this.visible || !this.bubble) return null;
     const size=this.bubble.getBoundingClientRect();
     const place=invitationBubblePosition(anchor,size,viewport,obstacles);
+    this.bubble.style.visibility=place?'':'hidden';
+    if (!place) return null;
     this.bubble.style.left=`${place.left}px`;
     this.bubble.style.top=`${place.top}px`;
     this.bubble.dataset.guide=place.guide?'true':'false';
@@ -232,7 +235,8 @@ export class LearningInvitation {
     if (this.root.hidden) return;
     this.bubble.hidden=this.dialogOpen;
     const caller=this.residentName?`${this.residentIcon ?? '🌼'} ${this.residentName}：`:'';
-    this.bubble.textContent=`${this.residentIcon ?? '🌼'} ${state.phase==='awaiting'?'あそぼう':'つづき'}`;
+    const label=this.nearResident ? (state.phase==='awaiting'?'あそぼう':'つづき') : 'こっちだよ';
+    this.bubble.textContent=`${this.residentIcon ?? '🌼'} ${label}`;
     this.bubble.setAttribute('aria-label',caller+(state.phase==='awaiting'?INVITATION_CALL_LINE:'あそびの つづきが あるよ。'));
     this.bubble.disabled=!this.nearResident;
     this.bubble.title=this.nearResident?'はなしかける':'じゅうみんの ちかくで はなしかけてね';
@@ -240,18 +244,22 @@ export class LearningInvitation {
     if (!this.dialogOpen) return;
     this.card.replaceChildren();
     const p=document.createElement('p');p.textContent=CARD_HEADINGS[state.phase];this.card.append(p);
-    const button=(label,click)=>{const item=document.createElement('button');item.type='button';item.textContent=label;item.onclick=click;this.card.append(item);};
+    const button=(label,click,parent=this.card)=>{const item=document.createElement('button');item.type='button';item.textContent=label;item.onclick=click;parent.append(item);};
     if (state.phase==='awaiting') {
       button('あそぶ',()=>this.respond('accept'));
       button('じゆうに あるきたい',()=>this.respond('walk'));
       return;
     }
     const ids=state.phase==='playing'?[state.selected]:state.options;
+    const choices=document.createElement('div');
+    choices.className='learning-invitation-choices';
+    this.card.append(choices);
     for (const id of ids) {
       const choice=invitationChoice(id), activity=activityById(id);
-      const line=document.createElement('p');line.className='learning-invitation-story';line.textContent=choice.story;this.card.append(line);
-      button('🔊 おはなしを きく',()=>this.speakStory(id));
-      button(`${this.resumable(id)?'▶ つづきから　':''}${activity.icon} ${activity.title}`,()=>this.choose(id));
+      const group=document.createElement('div');choices.append(group);
+      const line=document.createElement('p');line.className='learning-invitation-story';line.textContent=choice.story;group.append(line);
+      button('🔊 おはなしを きく',()=>this.speakStory(id),group);
+      button(`${this.resumable(id)?'▶ つづきから　':''}${activity.icon} ${activity.title}`,()=>this.choose(id),group);
     }
     button('あとで あるく',()=>this.finish());
   }

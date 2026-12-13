@@ -8,6 +8,7 @@ import { canvasTexture, roundRect, signTexture, FONT, EMOJI_FONT } from './canva
 import { pick, shuffle } from './quests.js';
 import { L, PRAISE, THINGS, withPraise, numWord } from './lines.js';
 import { callName } from './catalog.js';
+import { recordPractice } from './learning-growth.js';
 
 export const SCHOOL_ORIGIN = new THREE.Vector3(1000, 0, 0);
 const HALF_W = 11, BACK = -9, FRONT = 6;
@@ -16,12 +17,14 @@ const MID_Z = (FRONT + BACK) / 2;
 // こたえの マットを おく おく（ボードの まえ）
 const PAD_Z = -4.2;
 // きょうしつは へやぜんたいが みえる こていカメラ
-export const SCHOOL_CAM = { pos: new THREE.Vector3(0, 14, 13.5), look: new THREE.Vector3(0, 0, -4.2), follow: 0.25 };
+export const SCHOOL_CAM = { pos: new THREE.Vector3(0, 14, 13.5), look: new THREE.Vector3(0, 0, -4.2), follow: 0.25,
+  halfWidth: HALF_W, middle: MID_Z, front: FRONT };
 const EXIT = { x: 0, z: 5.3 };
 export const SCHOOL_SPAWN = { x: 0, z: 3.4 };
 const PAD_R = 1.45;
 
 const GAMES = ['count', 'order', 'match'];
+const COUNT_LIMITS = [3, 5, 8, 10];
 const PAD_COLORS = ['#ff6f91', '#3d9bff', '#2fbf4f', '#ff9a1f', '#9b5cff', '#ffc21a', '#20b8c4'];
 const WORD = numWord;
 
@@ -158,6 +161,7 @@ export class School {
     const mat = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.05, 28), toon(0x8bd46a));
     mat.position.set(EXIT.x, 0.03, EXIT.z);
     g.add(mat);
+    this.exitMat = mat;
     this.exitGlow = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.07, 8, 32), new THREE.MeshBasicMaterial({ color: 0xd8ffc8 }));
     this.exitGlow.rotation.x = Math.PI / 2;
     this.exitGlow.position.set(EXIT.x, 0.08, EXIT.z);
@@ -422,12 +426,14 @@ export class School {
     this.clearPads();
   }
 
-  get level() { return this.quests.level; }
-
   startRound() {
+    if (this.quests.saveFailed) return;
     this.clearPads();
     this.countAlong = null;
     this.wrongCool = 0;
+    // がっこうで あそんだ きろくだけを つかう。とちゅうで かえない。
+    this.roundLevel = this.quests.save.islandActivities?.practice?.school?.level ?? 0;
+    this.retries = 0;
     const game = GAMES[this.round % GAMES.length];
     this.round++;
     this.game = game;
@@ -446,7 +452,7 @@ export class School {
   }
 
   setup_count() {
-    const max = [5, 6, 8, 10][this.level];
+    const max = COUNT_LIMITS[this.roundLevel];
     const n = randInt(1, max);
     const thing = pick(THINGS);
     this.answer = n;
@@ -458,7 +464,7 @@ export class School {
   }
 
   setup_order() {
-    const n = [4, 5, 6, 6][this.level];
+    const n = [4, 5, 6, 6][this.roundLevel];
     const spots = this.randomPadSpots(n);
     const count = spots.length;
     const cols = shuffle(PAD_COLORS);
@@ -471,7 +477,7 @@ export class School {
   }
 
   setup_match() {
-    const max = [5, 6, 8, 10][this.level];
+    const max = COUNT_LIMITS[this.roundLevel];
     const n = randInt(1, max);
     const thing = pick(THINGS);
     this.answer = n;
@@ -489,11 +495,27 @@ export class School {
   }
 
   /** タップで えらぶ */
-  tap(raycaster) {
+  tap(raycaster, x, y, width, height) {
     if (this.state !== 'play' || !this.padMeshes.length) return false;
     const hit = raycaster.intersectObjects(this.padMeshes, false)[0];
-    if (!hit) return false;
-    this.select(hit.object.userData.pad);
+    if (hit) {
+      this.select(hit.object.userData.pad);
+      return true;
+    }
+    // 縦持ちで小さく見えるマットは中心から22pxまで受け付ける。
+    // 本物のマットが優先。候補が重なる隙間では勝手に答えを決めない。
+    if (!(width <= height) || !raycaster.camera) return false;
+    const center = new THREE.Vector3();
+    let candidate = null;
+    for (const pad of this.pads) {
+      pad.top.getWorldPosition(center).project(raycaster.camera);
+      const dx = (1 + center.x) * width / 2 - x, dy = (1 - center.y) * height / 2 - y;
+      if (Math.hypot(dx,dy) > 22) continue;
+      if (candidate) return true;
+      candidate = pad;
+    }
+    if (!candidate) return false;
+    this.select(candidate);
     return true;
   }
 
@@ -513,6 +535,7 @@ export class School {
       }
       return;
     }
+    this.retries++;
     this.audio.wrong();
     if (this.game === 'count') {
       this.voice.say(L.schoolCountWrong(pad.n));
@@ -538,6 +561,7 @@ export class School {
       }
     } else if (this.wrongCool <= 0) {
       this.wrongCool = 2;
+      this.retries++;
       this.audio.wrong();
       this.voice.say(L.schoolOrderWrong(pad.n, this.next));
     }
@@ -548,10 +572,21 @@ export class School {
   }
 
   finish(line) {
+    if (this.state !== 'play' || this.quests.saveFailed) return;
     this.state = 'done';
     this.timer = 3.4;
     this.countAlong = null;
+    const save = this.quests.save;
+    const previous = save.islandActivities;
+    const key = this.game + ':' + (this.game === 'order' ? this.orderMax : this.answer);
+    save.islandActivities = recordPractice(previous, 'school', this.roundLevel, key, this.retries);
     this.pendingReward = this.quests.awardStar();
+    if (this.quests.saveFailed) {
+      if (previous === undefined) delete save.islandActivities;
+      else save.islandActivities = previous;
+      this.state = 'idle';
+      return;
+    }
     const praise = pick(PRAISE);
     this.voice.say(withPraise(line, praise));
     this.audio.fanfare();
@@ -566,7 +601,8 @@ export class School {
     const p = this.player.pos;
     const lx = p.x - SCHOOL_ORIGIN.x, lz = p.z - SCHOOL_ORIGIN.z;
     const exitD = Math.hypot(lx - EXIT.x, lz - EXIT.z);
-    if (exitD > 2.0) this.exitArmed = true;
+    // 入室位置も出口の外。歩かずにマットをタップして遊んだ後も、そのまま帰れる。
+    if (exitD > 1.1) this.exitArmed = true;
     if (this.exitArmed && exitD < 0.9) return 'exit';
 
     this.wrongCool = Math.max(0, (this.wrongCool ?? 0) - dt);

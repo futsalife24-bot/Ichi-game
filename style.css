@@ -29,7 +29,7 @@ html, body {
   line-break: strict;
 }
 
-#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
 button { font-family: inherit; color: inherit; border: none; cursor: pointer; touch-action: manipulation; }
 
@@ -221,14 +221,6 @@ button { font-family: inherit; color: inherit; border: none; cursor: pointer; to
 #titleStars:empty { display: none; }
 .parents { margin: 0; font-size: calc(var(--u) * 2.8); opacity: .75; }
 .credit { position: absolute; bottom: calc(var(--u) * 1.5); right: calc(var(--u) * 3 + var(--safe-r)); margin: 0; font-size: calc(var(--u) * 2.2); opacity: .6; }
-
-/* ---------- たてむき */
-#rotate { display: none; background: #6ec6ff; color: #fff; z-index: 10; font-size: 8vw; font-weight: 900; }
-.rotate-icon { font-size: 25vw; animation: rot 2s ease-in-out infinite; }
-@keyframes rot { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } }
-@media (orientation: portrait) and (max-width: 900px) {
-  #rotate { display: flex; }
-}
 
 /* ---------- よこの ボタン（ずかん・きせかえ） */
 #sideBtns {
@@ -555,6 +547,17 @@ button { font-family: inherit; color: inherit; border: none; cursor: pointer; to
 #recordsPanel .records-note { margin: 10px 0; font-size: 15px; text-align: left; }
 .records-guide { text-align: left; font-size: 15px; }
 .records-guide summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+#learningOverview { text-align: left; font-size: 16px; line-height: 1.5; }
+#learningOverview p { margin: 5px 0 9px; font-size: 16px; }
+#learningOverview h3 { margin: 18px 0 4px; }
+.number-idea { padding: 14px 18px 6px; background: #e2f4e8; border-radius: 16px; color: #184d43; }
+.number-idea summary { min-height: 44px; padding: 9px 0; cursor: pointer; font-weight: 700; }
+.number-idea ol { margin: 0; padding-left: 22px; }
+.learning-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(245px,100%),1fr)); gap: 8px; }
+.learning-fields section { border-radius: 14px; padding: 12px; background: white; border: 1px solid #d5e5d9; }
+.learning-fields span { display: block; font-size: 14px; color: #40675d; }
+.learning-fields strong { color: #146458; font-size: 18px; }
+#learningOverview .learning-fields p { margin: 8px 0 0; }
 #recordsPanel .records-guide p { font-size: 15px; }
 .record-card { text-align: left; background: white; padding: 12px; margin: 12px 0; border-radius: 14px; }
 .record-card h3 { margin: 0 0 8px; padding: 8px 12px; border-left: 5px solid #548f76; background: #e9f4ed; font-size: 22px; }
@@ -645,3 +648,12 @@ body #subtitle.above-island-actions { bottom: calc(var(--island-actions-bottom) 
 #islandActions button { display:flex; align-items:center; gap:5px; height:var(--island-actions-height); white-space:nowrap; padding:8px 12px; border:2px solid #fff; border-radius:18px; background:#fff9e8; color:#365c49; box-shadow:0 2px 6px #0002; font-size:22px; cursor:pointer; }
 #islandActions button span { font-size:15px; font-weight:bold; }
 @media (max-height:400px) { :root { --island-actions-bottom: calc(6px + var(--safe-b)); --island-actions-height: 44px; } #islandActions { gap:5px; } #islandActions button { padding:6px 9px; } }
+
+/* あんないを うえに、しまの ぼたんを ひだりに まとめる。 */
+body #subtitle, body.developer-mode #subtitle, body #subtitle.above-island-actions, body.help-focus #subtitle, body.adventure-focus #subtitle {
+  top: calc(11vh + 8px); bottom: auto; max-width: 48vw; min-width: 0;
+  padding: calc(var(--u) * 1.5) calc(var(--u) * 3.2); font-size: calc(var(--u) * 3.6);
+}
+#islandActions { left: calc(var(--safe-l) + 10px); top: 28vh; bottom: auto; transform: none; flex-direction: column; gap: 4px; }
+#islandActions button { height: clamp(38px, 8vh, 48px); padding: 5px 9px; font-size: 20px; }
+#islandActions button span { font-size: 14px; }

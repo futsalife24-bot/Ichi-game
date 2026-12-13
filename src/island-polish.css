@@ -1,0 +1,236 @@
+/* しまの しるし。いろと えを そろえて、あそぶ ものを かくさない。 */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --island-ink: #365d4b;
+  --island-paper: #f3f8e9;
+  --island-accent: #c7d9a2;
+  --control-shadow: 0 3px 0 #173c4326, 0 4px 12px #173c4310;
+}
+[data-island="1"] { --island-ink: #386343; --island-paper: #f3f8e9; --island-accent: #c7d9a2; }
+[data-island="2"] { --island-ink: #2a6556; --island-paper: #eaf6ef; --island-accent: #a7d9c3; }
+[data-island="3"] { --island-ink: #305e78; --island-paper: #eaf5fa; --island-accent: #a4cfdf; }
+[data-island="4"] { --island-ink: #7c4b31; --island-paper: #fff3e4; --island-accent: #e9c59d; }
+[data-island="5"] { --island-ink: #834128; --island-paper: #fff2df; --island-accent: #ecc090; }
+[data-island="6"] { --island-ink: #216575; --island-paper: #e8f8f9; --island-accent: #96d9db; }
+[data-island="7"] { --island-ink: #4d5688; --island-paper: #eff2ff; --island-accent: #c0c9ec; }
+[data-island="8"] { --island-ink: #774367; --island-paper: #fff0f7; --island-accent: #e8b6d1; }
+button:focus-visible, summary:focus-visible { outline: 3px solid #1e587e; outline-offset: 4px; }
+#hud button, #islandActions button { transition: transform .12s ease, background-color .12s ease; }
+#hud button:active, #islandActions button:active { transform: translateY(2px); }
+body #questCard:active { transform: translate(-50%, 2px); }
+
+/* うえは じょうたい、ひだりは おでかけ、みぎは もちもの。 */
+body #pills { top: calc(12px + var(--safe-t)); left: calc(12px + var(--safe-l)); gap: 7px; }
+body .pill { padding: 5px 12px; font-size: 23px; gap: 6px; box-shadow: var(--control-shadow); }
+body .pill.small { font-size: 14px; padding: 5px 10px; }
+body[data-island="1"] #clock { display: none; }
+body #settings { top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); gap: 7px; }
+body .round-btn { width: 44px; height: 44px; font-size: 22px; box-shadow: var(--control-shadow); }
+body #placeLabel {
+  top: calc(12px + var(--safe-t)); max-width: calc(100vw - 350px); padding: 8px 14px;
+  border: 1px solid var(--island-accent); border-radius: 14px;
+  color: var(--island-ink); background: var(--island-paper); font-size: 16px; line-height: 1.4;
+  text-align: center; box-shadow: var(--control-shadow);
+}
+body { --rail-top: max(142px, 23vh); --rail-gap: 8px; --action-width: 124px; }
+body #islandActions {
+  left: calc(12px + var(--safe-l)); top: calc(var(--rail-top) + var(--safe-t));
+  display: grid; grid-template-columns: var(--action-width) auto; gap: var(--rail-gap);
+}
+#btnIslands { grid-area: 1 / 1; }
+#btnLearning, #helpReturn { grid-area: 2 / 1; }
+#btnIslandHelp, #helpQuiz { grid-area: 3 / 1; }
+#btnTown { grid-area: 1 / 2; }
+body #adventureBack {
+  left:calc(12px + var(--safe-l) + var(--action-width) + var(--rail-gap));
+  top:calc(var(--rail-top) + var(--safe-t) + 48px + var(--rail-gap));
+  padding:7px 9px; min-height:44px; border:1px solid var(--island-accent);
+  background:var(--island-paper); color:var(--island-ink); font-size:14px; box-shadow:var(--control-shadow);
+}
+body #hud.adventure-focus #adventureBack {left:calc(12px + var(--safe-l)); top:calc(96px + var(--safe-t));}
+body:has(#panel:not(.hidden),#islandActions.hidden) #hud:not(.adventure-focus) #adventureBack {visibility:hidden;}
+#btnResidentTalk { grid-area: 3 / 2; }
+body[data-island="1"] #islandActions { grid-template-columns: max-content auto; }
+body #islandActions :is(#helpReturn,#helpQuiz) { position: static; font-size: 15px; }
+body #islandActions #helpQuiz { background: #fff0b8; border-color: #e2bd63; color: #634521; }
+body[data-island="1"]:has(#questCard:not(.hidden)) #helpQuiz { display: none; }
+body #islandActions button {
+  min-width: 118px; min-height: 48px; height: auto; padding: 9px 12px; border-radius: 14px;
+  border: 1px solid var(--island-accent); background: var(--island-paper); color: var(--island-ink);
+  box-shadow: var(--control-shadow); font-size: 23px; gap: 8px;
+}
+body #islandActions button span { font-size: 15px; }
+body #btnResidentTalk { background: #fff0b8; border-color: #d7ac43; color: #624a20; }
+body #sideBtns { right: calc(16px + var(--safe-r)); top: calc(var(--rail-top) + var(--safe-t)); bottom: auto; gap: var(--rail-gap); }
+#btnBag, body[data-island="1"] :is(#btnCloset,#btnZukan) { display:none; }
+body[data-island="1"] #btnBag { display:flex; }
+#sideBtns:has(#btnZukan .badge:not(.hidden)) #btnBag::after { content:"!"; position:absolute; top:-5px; right:-4px; background:#b52e52; color:white; border-radius:50%; padding:3px 6px; }
+body .side-btn { width: 64px; height: 60px; border: 1px solid #d8e1d9; border-radius: 16px; box-shadow: var(--control-shadow); }
+body .side-emoji { font-size: 26px; }
+body .side-label { font-size: 13px; margin-top: 3px; color: #354d47; }
+body #joyZone { left: calc(20px + var(--safe-l)); bottom: calc(18px + var(--safe-b)); width: clamp(100px, 25vh, 156px); height: clamp(100px, 25vh, 156px); }
+body #joyBase { border: 2px solid #fffffff0; background: #f1f8f475; box-shadow: 0 2px 8px #234d4320; }
+body #joyBase::after { content: '＋'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 72px; color: #ffffff90; z-index: -1; }
+body #btnJump { right: calc(18px + var(--safe-r)); bottom: calc(18px + var(--safe-b)); width: clamp(88px, 23vh, 136px); height: clamp(88px, 23vh, 136px); font-size: 16px; border: 2px solid #ffdfeb; box-shadow: 0 4px 0 #c54c70; }
+body #growthControls { right: calc(16px + var(--safe-r)); bottom: calc(14px + var(--safe-b)); max-width: 158px; gap:9px; align-items:stretch; }
+body #growthControls button { min-height: 48px; font-size: 15px; background: #fff9df; border: 1px solid #ccb87b; box-shadow: var(--control-shadow); }
+body #growthControls #btnQuestHint { position: static; background:#ffe69a; padding:7px 10px; }
+body #questCard { top: calc(12px + var(--safe-t)); max-width: calc(100vw - 350px); padding: 8px 14px; border-radius: 16px; gap: 10px; }
+body #questIcon { width: 38px; height: 38px; }
+body #questIcon .emoji, body #questIcon .moji { font-size: 32px; }
+body #questText { font-size: 17px; white-space: normal; }
+body #questProgress .slot { font-size: 20px; }
+body #questProgress { flex-wrap: wrap; }
+body #hud:has(#questCard:not(.hidden)) #placeLabel { display:none; }
+body #hud:is(.help-focus,.adventure-focus) #questCard { transform:none; animation:none; }
+body #hud:is(.help-focus,.adventure-focus) #subtitle { bottom:auto; }
+body #hud.help-focus #subtitle { max-width:min(48vw,calc(100vw - 356px)); }
+body #panelTabs .tab { min-height:44px; min-width:44px; font-size:clamp(14px,3.4vh,19px); }
+#hud .earned-star { position:absolute; left:50%; top:58%; margin:-20px; width:40px; height:40px; text-align:center; font-size:34px; line-height:40px; pointer-events:none; z-index:14; }
+body #hud.help-focus #helpActions { top:calc(70px + var(--safe-t)); bottom:auto; gap:8px; }
+@media (orientation:landscape) {
+  body #hud:is(.help-focus,.adventure-focus) #questCard { left:calc(14px + var(--safe-l)); }
+  body #hud :is(#helpActions,#adventureActions,#harborErrandsActions) { right:calc(14px + var(--safe-r)); }
+  body #hud.help-focus #subtitle { max-width:min(48vw,calc(100vw - 356px - var(--safe-l) - var(--safe-r))); }
+  body .help-sheet, body .harbor-errands-sheet, body .learning-invitation-card, body .island-learning-card {
+    max-width:calc(100vw - 24px - var(--safe-l) - var(--safe-r));
+    max-height:calc(100dvh - 16px - var(--safe-t) - var(--safe-b));
+  }
+  body .help-panel { padding:calc(8px + var(--safe-t)) calc(12px + var(--safe-r)) calc(8px + var(--safe-b)) calc(12px + var(--safe-l)); }
+  body #learningInvitation .learning-invitation-card { top:calc((100% + var(--safe-t) - var(--safe-b)) / 2); }
+}
+body #helpActions button { min-height:44px; font-size:14px; padding:7px 10px; }
+body:has(#timeSummaryPanel:not(.hidden),#savePanel:not(.hidden),#developerPanel[open]) #growthControls { visibility:hidden; }
+body #subtitle, body.developer-mode #subtitle, body #subtitle.above-island-actions, body.help-focus #subtitle, body.adventure-focus #subtitle {
+  top: calc(70px + var(--safe-t)); bottom: auto; max-width: min(48vw, 600px); min-width: 0;
+  padding: 10px 16px; font-size: 16px; border-radius: 16px; line-height: 1.5;
+}
+body #hud:has(#questCard:not(.hidden)) #subtitle { top: calc(112px + var(--safe-t)); }
+body #subName { font-size: 13px; top: -14px; padding: 3px 10px; transform: none; }
+body .learning-invitation-bubble { min-height: 44px; max-width: 180px; padding: 8px 12px; font-size: 14px; }
+body .learning-invitation-card { width:min(660px,94vw); border-color:var(--island-ink); padding:14px; }
+.learning-invitation-choices { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:10px; }
+.learning-invitation-choices > div { display:flex; flex-direction:column; padding:10px; background:var(--island-paper); border-radius:15px; }
+body .learning-invitation-card button { min-height:44px; margin:6px 0 0; padding:6px; }
+body .learning-invitation-card .learning-invitation-story { margin:0 0 auto; line-height:1.45; }
+body .learning-invitation-choices button:first-of-type { background:white; font-size:14px; border:1px solid var(--island-accent); }
+body .learning-invitation-choices button:last-of-type { background:var(--island-ink); color:white; border:none; font-weight:bold; }
+@media (max-height:400px) {
+  body .learning-invitation-card { padding:7px; max-height:96dvh; }
+  body .learning-invitation-card p { margin:0 0 4px; }
+  body .learning-invitation-card .learning-invitation-story { font-size:14px; }
+  .learning-invitation-choices > div { padding:6px; }
+}
+@media (orientation:portrait) { .learning-invitation-choices {grid-auto-flow:row;} }
+body .world-activity-hud { border-color: var(--island-accent); background: var(--island-paper); color: var(--island-ink); box-shadow: var(--control-shadow); }
+body:has(.world-activity-hud:not([hidden])) :is(#pills,#sideBtns,#developerTools) {visibility:hidden;}
+body:has(.world-activity-hud:not([hidden]) .world-activity-help[open]) #subtitle {visibility:hidden;}
+body .world-activity-hud { max-height:none; }
+body .world-activity-help { position:static; }
+body .world-activity-help:not([open]) .world-activity-help-body { display:none; }
+body .world-activity-help-body {
+  left:50%; right:auto; transform:translateX(-50%);
+  width:min(52vw,360px); max-height:min(48dvh,calc(100dvh - 100% - 32px - var(--safe-t) - var(--safe-b)));
+}
+@media (max-width:700px) {
+  body .world-activity-hud {width:min(380px,calc(100vw - 232px - var(--safe-l) - var(--safe-r)));}
+  body:has(.world-activity-hud:not([hidden])) #settings {left:calc(12px + var(--safe-l)); pointer-events:none;}
+  body:has(.world-activity-hud:not([hidden])) #settings button {pointer-events:auto;}
+  body:has(.world-activity-hud:not([hidden])) #btnHome {margin-left:auto;}
+}
+body:has(.world-activity-hud:not([hidden])) #subtitle { top: auto; bottom: calc(20px + var(--safe-b)); }
+body .island-learning-card { border-color: var(--island-accent); background: var(--island-paper); font-family: var(--font); }
+body .island-learning button { font-family: var(--font); min-height: 44px; }
+body .island-learning-sound { min-height: 44px !important; }
+
+/* えらぶ がめんは、すきな あそびと いまの ばしょが わかる えほん。 */
+body #panel:is(.island-picker,.bag-picker) { justify-content: center; align-items: center; background: #173c4366; z-index: 130; }
+body:has(#panel:not(.hidden),.help-panel:not(.hidden),.island-learning:not(.hidden),#learningInvitation:not([hidden]) .learning-invitation-card:not([hidden])) #developerTools { visibility:hidden; }
+body #panel .sheet { animation: panelAppear .15s ease-out; }
+@keyframes panelAppear { from { opacity:0; } }
+@media (max-height:400px) {
+  #timeSummaryPanel .help-sheet {padding:8px 14px;}
+  #timeSummaryPanel h2 {font-size:18px; margin:0;}
+  #timeSummaryList {margin:4px 0;}
+  #timeSummaryList li {padding:3px; font-size:15px;}
+  #timeSummaryPanel p {font-size:13px; margin:4px 0 8px;}
+}
+body #panel.bag-picker .sheet { width:min(400px,92vw); height:auto; padding:16px; border-radius:24px; background:#fffaf0; }
+.bag-picker #panelGrid { grid-template-columns:1fr 1fr; gap:12px; margin-top:12px; flex:none; }
+.bag-picker .card { padding:15px 4px; background:#eaf5ea; }
+.bag-picker .card-name {font-size:16px;}
+.bag-picker .card-emoji {font-size:36px;}
+body #panelClose { min-height:44px; min-width:44px; }
+.island-short,.island-action,.bag-picker #panelTabs {display:none;}
+body #panel.island-picker .sheet { width: min(880px, calc(100vw - 32px)); height: min(740px, calc(100dvh - 32px)); border-radius: 24px; padding: 20px; background: #faf9f2; box-shadow: 0 14px 50px #15373538; }
+.island-picker #panelTitle { font-size: clamp(22px, 3vw, 30px); color: #304d49; }
+.island-picker #panelClose { width: 44px; height: 44px; flex: none; font-size: 20px; }
+.island-picker #panelTabs { display:none; }
+.island-picker .sheet-head { margin-bottom:6px; }
+.island-picker #panelGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 4px; }
+.island-picker .card { position: relative; min-height: 186px; padding: 14px 10px; gap: 8px; border-radius: 18px; border: 1px solid var(--island-accent); background: var(--island-paper); color: var(--island-ink); box-shadow: 0 3px 0 #193b401a; }
+.island-picker .card[aria-current="location"] { outline: 3px solid var(--island-ink); outline-offset: -3px; }
+.island-card-number { align-self: stretch; display: flex; align-items: center; gap: 5px; text-align: left; font-size: 21px; font-weight: 900; }
+.island-card-number small { font-size: 12px; font-weight: 700; }
+.island-picker .card-emoji { font-size: 38px; line-height: 1; }
+.island-picker .card-name { font-size: 16px; line-height: 1.4; }
+.island-picker .card-note { font-size: 13px; color: var(--island-ink); line-height: 1.5; }
+.island-card-detail { font-size: 12px; line-height: 1.5; color: #50605c; }
+.island-picker .card.lock .card-name { color: var(--island-ink); }
+.island-picker .card.lock .card-emoji { filter: grayscale(.8); opacity: .6; }
+.island-picker .card:active { transform: translateY(2px); }
+@media (max-height: 540px) {
+  body { --rail-top: 80px; --rail-gap:6px; --action-width:118px; }
+  body #pills { display:grid; grid-template-columns:auto auto; align-items:center; gap:3px; top:calc(6px + var(--safe-t)); }
+  body #pills .pill, body #pills .pill.small { font-size:14px; padding:3px 7px; gap:3px; line-height:1.3; }
+  body #pills #clock { grid-column:1/-1; justify-content:center; }
+  body[data-island="1"] #pills .pill {font-size:20px; padding:6px 10px;}
+  body #islandActions button { min-height: 44px; min-width: 0; padding: 7px 8px; font-size: 21px; gap: 6px; }
+  body #islandActions button span { font-size: 14px; }
+  body #islandActions :is(#helpReturn,#helpQuiz) { font-size:14px; }
+  body #adventureBack {top:calc(var(--rail-top) + var(--safe-t) + 44px + var(--rail-gap));}
+  body .side-btn { width: 58px; height: 50px; }
+  body .side-emoji { font-size: 23px; }
+  body .side-label { font-size: 12px; margin-top: 1px; }
+  body #growthControls button { min-height:44px; font-size:14px; }
+  body #panel.island-picker .sheet { height: min(420px, calc(100dvh - 16px - var(--safe-t) - var(--safe-b))); width: min(850px, calc(100vw - 20px - var(--safe-l) - var(--safe-r))); padding: 8px 12px; border-radius: 18px; }
+  .island-picker #panelGrid { gap:8px; grid-template-rows:repeat(2,minmax(96px,1fr)); }
+  .island-picker .card { min-height:0; padding:6px; gap:3px; justify-content:center; }
+  .island-picker .card-emoji { font-size:clamp(25px,8vh,36px); }
+  .island-picker :is(.card-name,.card-note,.island-card-detail,.island-card-number small) { display:none; }
+  .island-card-number {position:absolute; top:5px; left:8px; right:8px; justify-content:space-between; font-size:15px;}
+  .island-picker [aria-current="location"] small { display:block; font-size:11px; }
+  .island-picker [aria-current="location"] .card-emoji { margin-top:10px; }
+  .island-short { display:block;font-size:16px;font-weight:900; }
+  .island-action { display:block;font-size:12px;font-weight:700; }
+}
+@media (max-height: 360px) {
+  body { --rail-top: 64px; }
+  body #joyZone { width: 88px; height: 88px; bottom: calc(12px + var(--safe-b)); }
+  body #sideBtns { flex-direction: row; }
+  body .harbor-errands-sheet:has(.errands-jobs) { padding:6px 12px; }
+  .errands-heading:has(+ #harborErrandsContent .errands-jobs) .errands-kicker {display:none;}
+  .errands-jobs > button > svg {width:44px;height:44px;}
+  .errands-jobs > button {gap:2px;padding:4px;}
+  .errands-jobs strong {font-size:15px;}
+  #harborErrandsFooter button { padding:6px 10px; }
+  body #placeLabel { font-size: 14px; padding: 6px 10px; }
+  body #pills .pill.small { font-size: 12px; }
+}
+@media (max-width: 700px) {
+  body #placeLabel, body #questCard { max-width: calc(100vw - 290px); }
+  body #placeLabel { font-size: 14px; padding: 6px 9px; }
+  body { --action-width:108px; }
+  body #islandActions button span { font-size: 13px; }
+  body #islandActions button { padding-inline: 6px; gap: 5px; }
+  body #subtitle { max-width: 46vw; font-size: 15px; }
+  .island-picker #panelGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .island-picker .card-name { font-size: 14px; }
+}
+@media (max-width:700px) and (orientation:landscape) {
+  body[data-island="3"] #hud:not(.adventure-focus) #subtitle { top:auto; bottom:calc(16px + var(--safe-b)); max-width:calc(100vw - 260px); }
+  body.developer-mode[data-island="3"] #hud:not(.adventure-focus) #subtitle { bottom:calc(64px + var(--safe-b)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

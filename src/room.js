@@ -13,7 +13,8 @@ import { L } from './lines.js';
 export const ROOM_ORIGIN = new THREE.Vector3(2000, 0, 0);
 const HALF_W = 7, BACK = -6, FRONT = 4.2, WALL_H = 4.6;
 const MID_Z = (FRONT + BACK) / 2;
-export const ROOM_CAM = { pos: new THREE.Vector3(0, 11.5, 11), look: new THREE.Vector3(0, 0, -1.4), follow: 0.2 };
+export const ROOM_CAM = { pos: new THREE.Vector3(0, 11.5, 11), look: new THREE.Vector3(0, 0, -1.4), follow: 0.2,
+  halfWidth: HALF_W, middle: MID_Z, front: FRONT };
 const EXIT = { x: 0, z: 3.5 };
 export const ROOM_SPAWN = { x: 0, z: 2.2 };
 const CLOSET = { x: HALF_W - 1.1, z: BACK + 0.6, r: 0.9 };
@@ -154,6 +155,7 @@ export class Room {
     const mat = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.05, 28), toon(0x8bd46a));
     mat.position.set(EXIT.x, 0.03, EXIT.z);
     g.add(mat);
+    this.exitMat = mat;
     this.exitGlow = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.07, 8, 32), new THREE.MeshBasicMaterial({ color: 0xd8ffc8 }));
     this.exitGlow.rotation.x = Math.PI / 2;
     this.exitGlow.position.set(EXIT.x, 0.08, EXIT.z);
@@ -291,7 +293,7 @@ export class Room {
       while (o && !o.userData.piece) o = o.parent;
       const piece = o?.userData.piece;
       if (piece) {
-        this.drag = { piece, sx: x, sy: y, moved: false };
+        this.drag = { piece, sx: x, sy: y, fromX: piece.x, fromZ: piece.z, moved: false };
         this.pick(piece);
         return true;
       }
@@ -322,6 +324,15 @@ export class Room {
       d.piece.mesh.position.x = spot.x;
       d.piece.mesh.position.z = spot.z;
     }
+  }
+
+  /** 画面の回転はタップでも配置の確定でもない。最後に確定した位置に戻す。 */
+  cancelDrag() {
+    if (!this.drag) return;
+    const { piece, fromX, fromZ } = this.drag;
+    this.drag = null;
+    piece.x = piece.mesh.position.x = fromX;
+    piece.z = piece.mesh.position.z = fromZ;
   }
 
   /** ゆびを はなした */
@@ -393,7 +404,8 @@ export class Room {
     const p = this.player.pos;
     const lx = p.x - ROOM_ORIGIN.x, lz = p.z - ROOM_ORIGIN.z;
     const exitD = Math.hypot(lx - EXIT.x, lz - EXIT.z);
-    if (exitD > 2.0) this.exitArmed = true;
+    // 入室位置（出口から1.3）で家具を動かした後も、そのまま帰れる。
+    if (exitD > 1.1) this.exitArmed = true;
     if (this.exitArmed && exitD < 0.9) return 'exit';
 
     const closetTouch = Math.hypot(lx - CLOSET.x, lz - CLOSET.z) < CLOSET.r + 0.8;

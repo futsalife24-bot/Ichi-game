@@ -17,3 +17,8 @@ export function islandRules(number) {
 export function firstCount(questIndex) {
   return Math.floor(questIndex / FIRST_TYPES.length) % 10 + 1;
 }
+
+export function firstCountForLevel(level, completed) {
+  const maximum = [1, 3, 5, 10][level] ?? 1;
+  return completed % maximum + 1;
+}

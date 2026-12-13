@@ -50,7 +50,8 @@ export function buildConceptGardens(scenery) {
   for(let c=0;c<3;c++)instanceParts(group,blade,conceptMaterial({color:greens[c],type:'foliage',roughness:1}),grass.filter(p=>p.color===c),false);
   const cols=n===8?[0xf19986,0xf4c94f,0xe87391]:n===2?[0xe6ebdb,0xb99cda,0xf4d374]:[0xf299b8,0xf7ddd7,0xffffff];
   for(let c=0;c<3;c++)instanceParts(group,petalGeometry(.13,.24,.065),conceptMaterial({color:cols[c],roughness:.83}),flowers[c],false);
-  instanceParts(group,new THREE.SphereGeometry(.065,10,6),conceptMaterial({color:0xf5cd68}),centres,false);
+  // はなの かずと いろを たもち、ちいさな まんなかの まるみだけ かるくする。
+  instanceParts(group,new THREE.SphereGeometry(.065,6,4),conceptMaterial({color:0xf5cd68}),centres,false);
   instanceParts(group,new THREE.CylinderGeometry(.009,.013,1,5),conceptMaterial({color:0x568543}),stems,false);
   instanceParts(group,petalGeometry(.07,.26,.02),conceptMaterial({color:0x4f8242,type:'foliage'}),leaves,false);
   for(let c=0;c<3;c++)instanceParts(group,rockGeometry(c*3),conceptMaterial({color:[0x9d9b8b,0xb3b2a1,0x8b9588][c],type:'rock'}),rocks[c]);
@@ -84,7 +85,7 @@ function buildCoastGarden(scenery,rnd) {
   instanceParts(scenery.group,rockGeometry(19),conceptMaterial({color:0x749349,type:'foliage'}),shrubs);
   instanceParts(scenery.group,petalGeometry(.07,.3,.025),conceptMaterial({color:0x50763d,type:'foliage'}),leaves,false);
   instanceParts(scenery.group,petalGeometry(.15,.27,.08),conceptMaterial({color:0xf4b4c6}),petals,false);
-  instanceParts(scenery.group,new THREE.SphereGeometry(.06,10,6),conceptMaterial({color:0xffdf83}),centres,false);
+  instanceParts(scenery.group,new THREE.SphereGeometry(.06,6,4),conceptMaterial({color:0xffdf83}),centres,false);
 }
 function buildForest(scenery,rnd) {
   const n=scenery.number,trees=[];

@@ -32,6 +32,9 @@ export class GrowthControls {
   update() {
     const context = this.getContext();
     const show = context?.island === 1 && Boolean(context.canShow);
+    const key=show ? 1 + Number(context.hasFriend) + 2*Number(context.hasItem) : 0;
+    if (this.lastLayout===key) return;
+    this.lastLayout=key;
     this.friendButton.hidden = !show || !context.hasFriend;
     this.itemButton.hidden = !show || !context.hasItem;
     this.root.hidden = this.friendButton.hidden && this.itemButton.hidden;

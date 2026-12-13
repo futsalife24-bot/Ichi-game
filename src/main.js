@@ -36,6 +36,8 @@ import { Forest, FOREST_SPAWN, FOREST_DOCK, DOCK } from './forest.js';
 import { FOREST_ORIGIN, LEAF_HOST } from './adventure-state.js';
 import { setupSaveUI } from './save-ui.js';
 import { islandRules } from './island-rules.js';
+import { islandPresentation } from './island-presentation.js';
+import { canWalk, bubbleLayoutChanged } from './play-controls.js';
 import { IslandLearning } from './island-learning.js';
 import { WorldActivity } from './world-activity.js';
 import { GrowthControls } from './growth-controls.js';
@@ -49,7 +51,7 @@ import { LEARNING_ISLAND_LAYOUTS } from './learning-island-layout.js';
 import { islandArrivalLine } from './eight-island-lines.js';
 import { loadConceptKit } from './concept-scenery.js';
 import { CONCEPT_CAMERA, CONCEPT_LAYOUTS } from './concept-island-layout.js';
-import { setConceptCameraGoal } from './concept-camera.js';
+import { setConceptCameraGoal, setInteriorCameraGoal } from './concept-camera.js';
 import { applyConceptLight, createConceptEnvironment } from './concept-atmosphere.js';
 
 const $ = (id) => document.getElementById(id);
@@ -149,6 +151,10 @@ const quests = new QuestManager({ scene, world, player, animals, ui, audio, voic
 animals.onMeet = (a) => { if (mode === 'play' && place === 'island' && !help.focused && !adventure.focused && !adventure.modal && !help.meet(a)) quests.onAnimalMeet(a); };
 const school = new School(scene, { player, audio, voice, ui, effects, quests });
 const room = new Room(scene, { player, audio, voice, ui, save, persist, climate, camera });
+input.onCancelTap = pointer => {
+  room.cancelDrag();
+  if (pointer.tapped === false) player.setTarget(null);
+};
 const forest = new Forest(scene);
 const life = new Life({ scene, world, player, ui, audio, voice, effects, save, persist, quests, climate, island: 1 });
 const harborPlay = new HarborPlay(forest,{player,audio,life,ui});
@@ -156,7 +162,7 @@ const help = new Help({ scene, world, player, animals, ui, audio, voice, effects
   onChange: () => {
     if (help.focused) life.endFishing();
     input.reset();
-    input.enabled = !help.modal;
+    refreshActivityInput();
   },
 });
 life.onBells = refreshHud;
@@ -164,14 +170,14 @@ const adventure = new Adventure({ scene, player, animals, forest, ui, audio, voi
   getPlace: () => place,
   onSail: () => visitSecond(),
   onReturn: () => leaveForest(),
-  canAct: () => mode === 'play' && !saveBlocked && !islandLoading && !forestLoading && !transitioning && !playTimer.paused && !homePaused && !developerMenuOpen() && !ui.panelOpen && !invitation?.dialogOpen && !landmark?.active && !help.focused && !harborBusy() && !learning.opened,
+  canAct: () => canExplore() && !help.focused && !harborBusy() && !learning.opened,
   onChange: () => {
     life.endFishing(); input.reset();
     refreshActivityInput();
   },
 });
 const harborErrands = new HarborErrands({ forest, player, save, persist, ui, audio, voice, effects,
-  canAct: () => mode === 'play' && place === 'forest' && !saveBlocked && !islandLoading && !transitioning && !playTimer.paused && !homePaused && !developerMenuOpen() && !ui.panelOpen && !invitation?.dialogOpen && !landmark?.active && !help.focused && !learning.opened,
+  canAct: () => place === 'forest' && canExplore() && !help.focused && !learning.opened,
   beforeOpen: () => { adventure.stop(); harborPlay.cancel(); life.endFishing(); },
   onChange: () => { input.reset(); refreshActivityInput(); },
   onLeaf: () => { adventure.choose('leaf'); },
@@ -180,9 +186,18 @@ const harborErrands = new HarborErrands({ forest, player, save, persist, ui, aud
 let landmark = null;
 let invitation = null;
 let invitationOpening = false;
+function canExplore() {
+  return mode === 'play' && !saveBlocked && !islandLoading && !forestLoading && !transitioning &&
+    !playTimer.paused && !homePaused && !document.hidden && !developerMenuOpen() &&
+    !ui.panelOpen && !invitation?.dialogOpen && !landmark?.active;
+}
 const harborBusy = () => harborErrands.focused || harborErrands.modal;
+function walkingAllowed() {
+  return canWalk({ mode, saveBlocked, islandLoading, forestLoading, transitioning, homePaused,
+    playTimer, ui, help, adventure, harborErrands, learning, invitation, landmark });
+}
 function refreshActivityInput() {
-  input.enabled = mode === 'play' && !islandLoading && !forestLoading && !adventure.modal && !harborErrands.modal && !help.modal && !learning.modal && !invitation?.dialogOpen && !landmark?.active && !ui.panelOpen && !saveBlocked && !playTimer.paused && !homePaused && !transitioning;
+  input.enabled = walkingAllowed();
   $('hud').classList.toggle('adventure-focus', adventure.focused || harborBusy());
   $('hud').classList.toggle('harbor-errand-focus', harborBusy());
   $('developerTools').classList.toggle('invisible', harborErrands.modal || adventure.modal);
@@ -195,8 +210,16 @@ const learning = new IslandLearning({ ui, audio, voice, voiceEnabled: () => save
   onOpen: () => { quests.stop();help.stop();endAllFishing();voice.stop();player.setTarget(null);input.reset();refreshActivityInput(); },
   onClose: () => {invitation?.learningClosed();if(place==='island'&&mode==='play'&&!transitioning&&!saveBlocked)help.start();refreshActivityInput();},
   onCompleted: result => invitation?.activityCompleted(result),
+  getSettings: () => save.playSettings,
   getProgress: () => save.islandActivities,
-  saveProgress: next => { const previous=save.islandActivities;save.islandActivities=next;if(!persist()){save.islandActivities=previous;return false;}return true; },
+  saveProgress: next => {
+    const previous = save.islandActivities;
+    save.islandActivities = next;
+    if (persist()) return true;
+    if (previous === undefined) delete save.islandActivities;
+    else save.islandActivities = previous;
+    return false;
+  },
   onActivityState: activity => learningAreas.get(islandNumber())?.activityState(activity),
 });
 const invitationWorld = new LearningInvitationWorld({ scene, save: () => save });
@@ -223,6 +246,7 @@ function talkToResident() {
   input.reset(); player.setTarget(null); voice.stop(); refreshActivityInput();
 }
 $('btnResidentTalk').onclick = talkToResident;
+$('islandActions').append($('helpReturn'), $('helpQuiz'));
 invitation.bubble.onclick = talkToResident;
 $('btnIslandHelp').onclick = () => openIslandActivity(true);
 function openIslandActivity(helpOnly) {
@@ -264,7 +288,7 @@ function guideToSchool() {
   ui.subtitle('🏫 かずの がっこうへ あるいて いこう。とびらから はいれるよ。',9000);
 }
 learning.worldPresenter = new WorldActivity({scene,player,getEnvironment:env,
-  canAct:()=>mode==='play'&&learning.worldActive&&!saveBlocked&&!islandLoading&&!forestLoading&&!transitioning&&!homePaused&&!playTimer.paused&&!document.hidden&&!developerMenuOpen()&&!invitation.dialogOpen&&!ui.panelOpen&&!harborBusy()&&!adventure.focused&&!adventure.modal,
+  canAct:()=>learning.worldActive && canExplore() && !harborBusy() && !adventure.focused && !adventure.modal,
   onAction:action=>learning.activityAction(action),
   onClose:()=>learning.close(),
   onRepeat:()=>learning.activity?learning.startActivity(learning.activity.id):learning.showQuestion(),
@@ -286,10 +310,15 @@ function assistTargets(kind) {
   return [];
 }
 function canAssist() {
-  return place==='island' && mode==='play' && !saveBlocked && !islandLoading && !transitioning && !homePaused && !playTimer.paused && !developerMenuOpen() && !ui.panelOpen && !learning.opened && !invitation.dialogOpen && !help.modal && !adventure.focused && !adventure.modal;
+  return place==='island' && canExplore() && !learning.opened && !help.modal && !adventure.focused && !adventure.modal;
 }
 const growthControls = new GrowthControls({
-  getContext:()=>({island:islandNumber(),canShow:canAssist(),hasFriend:assistTargets('friend').length>0,hasItem:assistTargets('item').length>0}),
+  getContext:()=>({
+    island:islandNumber(),canShow:canAssist(),
+    hasFriend: Boolean(help.host || invitationWorld.resident),
+    hasItem: help.focused ? !help.modal && Boolean(help.target()) :
+      quests.state==='active' && quests.items.some(item=>item.alive),
+  }),
   onAssist:kind=>{
     if (!canAssist()) return;
     const targets=assistTargets(kind);if(!targets.length)return;
@@ -301,16 +330,23 @@ const growthControls = new GrowthControls({
     player.teleport(point.x,env().groundAt(point.x,point.z),point.z,Math.PI);snapCamera();
   },
 });
+growthControls.root.prepend($('btnQuestHint'));
 const jumpDiscovery = new JumpDiscovery({scene,player,
-  getContext:()=>({island:islandNumber(),environment:env(),canPlay:mode==='play'&&!['school','room'].includes(place)&&!saveBlocked&&!islandLoading&&!transitioning&&!homePaused&&!playTimer.paused&&!developerMenuOpen()&&!ui.panelOpen&&!learning.opened&&!invitation.dialogOpen&&!landmark.active&&!adventure.focused&&!adventure.modal&&!harborBusy()}),
+  getContext:()=>({island:islandNumber(),environment:env(),canPlay:canExplore() && !['school','room'].includes(place) &&
+    !learning.opened && !adventure.focused && !adventure.modal && !harborBusy()}),
   onCollect:()=>{audio.collect();effects.burst(player.pos,{n:12});ui.subtitle('✨ ジャンプで とれたね！',2500);},
 });
 let invitationEnv = null;
 let invitationNumber = 0;
 let invitationDialogKnown = false;
 const invitationHead = new THREE.Vector3();
-function positionInvitationBubble() {
-  if (!invitation.visible || !invitationWorld.resident || invitation.dialogOpen || Boolean(landmark?.active)) return;
+const unsafeEdges = [];
+let previousBubble = null;
+function positionInvitationBubble(now) {
+  if (!invitation.visible || !invitationWorld.resident || invitation.dialogOpen || landmark?.active) {
+    previousBubble=null;
+    return;
+  }
   const point = invitationHead.copy(invitationWorld.resident.position);
   point.y += 1.35;
   camera.updateMatrixWorld();
@@ -318,11 +354,14 @@ function positionInvitationBubble() {
   const width = window.innerWidth, height = window.innerHeight;
   const anchor = { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2,
     visible: point.z > -1 && point.z < 1 && Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1 };
-  const obstacles = ['pills','settings','questCard','placeLabel','sideBtns','joyZone','btnJump','islandActions','subtitle']
+  const next={...anchor,width,height,now,mode:invitation.renderKey+document.getElementById('subtitle')?.className};
+  if (!bubbleLayoutChanged(previousBubble,next)) return;
+  previousBubble=next;
+  const obstacles = ['pills','settings','questCard','placeLabel','sideBtns','joyZone','btnJump','islandActions','adventureBack','subtitle','growthControls','developerTools']
     .map(id => document.getElementById(id))
     .filter(element => element && (element.id !== 'subtitle' || element.classList.contains('show')) && !element.hidden && !element.classList.contains('hidden') && element.getClientRects().length)
     .map(element => element.getBoundingClientRect());
-  invitation.positionBubble(anchor, { width, height }, obstacles);
+  invitation.positionBubble(anchor, { width, height }, obstacles.concat(unsafeEdges));
 }
 function syncInvitationDialog() {
   if (invitationDialogKnown === invitation.dialogOpen) return;
@@ -330,6 +369,7 @@ function syncInvitationDialog() {
   input.reset(); player.setTarget(null); refreshActivityInput();
 }
 function pauseInvitation() {
+  previousBubble=null;
   invitation.stopOwnVoice();
   invitation.update({ island: islandNumber(), ready: false, canShow: false, canSpeak: false, nearResident: false, now: 0 });
   if (invitationEnv) invitationWorld.show(null, null);
@@ -349,14 +389,15 @@ function updateInvitation(dt, now) {
   const near = invitationWorld.update(dt, now / 1000, player.pos);
   invitation.residentName = invitationWorld.resident?.name;
   invitation.residentIcon = invitationWorld.resident?.icon;
-  const ready = !landmark?.active && !help.focused && !help.modal && !adventure.focused && !adventure.modal && !harborBusy() && !learning.opened && !ui.panelOpen;
+  const finding = place === 'island' && quests.state && quests.state !== 'idle';
+  const ready = !finding && !landmark?.active && !help.focused && !help.modal && !adventure.focused && !adventure.modal && !harborBusy() && !learning.opened && !ui.panelOpen;
   if (!ready) invitation.stopOwnVoice();
   invitation.update({ island: number, ready, canShow: ready, canSpeak: ready && !invitation.dialogOpen && !landmark?.active && !voice.busy, nearResident: Boolean(near), now });
   if (saveBlocked) { pauseInvitation(); return; }
-  positionInvitationBubble();
   const button = $('btnResidentTalk');
   button.classList.toggle('hidden', !near || !invitation.visible || invitation.dialogOpen || Boolean(landmark?.active));
-  if (near) button.firstChild.textContent = near.icon;
+  if (near && button.firstChild.textContent !== near.icon) button.firstChild.textContent = near.icon;
+  positionInvitationBubble(now);
 }
 function endAllFishing() { life.endFishing(); secondArea?.life.endFishing(); townArea?.life.endFishing(); harborPlay.cancel(); }
 const areaPromises=new Map();
@@ -383,14 +424,18 @@ async function prepareArea(number) {
 function openIslands() {
   if (mode !== 'play' || saveBlocked || islandLoading || transitioning || homePaused || playTimer.paused || help.modal || adventure.modal || harborErrands.modal || learning.opened || invitation.dialogOpen || Boolean(landmark?.active) || ui.panelOpen) return;
   quests.stop(); help.stop(); adventure.stop(); harborErrands.stop(); endAllFishing(); voice.stop(); player.setTarget(null);
-  openPanel({ title: 'どの しまへ いく？', onClose: () => { if (place === 'island' && mode === 'play' && !transitioning) help.start(); }, tabs: [{ id: 'islands', label: 'しまを えらぶ' }], grid: () => [
-    { emoji: '🌼', name: 'だいいちの しま', note: 'あるく・あつめる・はじめの れんしゅう', state: 'on', onClick: () => { ui.closePanel(); returnFirst(); } },
-    { emoji: '🌳', name: 'だいにの しま', note: 'もじ・ABC・きゆらし・ジャンプ', state: 'on', onClick: () => { ui.closePanel(); visitSecond(); } },
-    { emoji: '⛵', name: 'だいさんの しま', note: adventure.unlocked ? 'えいご・おつかい・くらし' : 'いぬさんに おはなを とどけると いけるよ', state: adventure.unlocked ? 'on' : 'lock', onClick: () => {
-      ui.closePanel(); if (adventure.unlocked) visitForest(); else { returnFirst(true); adventure.choose('flower'); }
-    } },
-    ...Object.entries(LEARNING_ISLAND_LAYOUTS).map(([key,layout])=>({emoji:layout.emoji,name:`だい${key}の しま`,note:layout.name,state:'on',onClick:()=>{ui.closePanel();visitLearningIsland(Number(key));}})),
-  ] });
+  openPanel({ title: 'どの しまへ いく？', onClose: () => { if (place === 'island' && mode === 'play' && !transitioning) help.start(); }, tabs: [{ id: 'islands', label: 'すきな しまへ あそびに いこう' }], grid: () => Array.from({ length: 8 }, (_, index) => {
+    const number = index + 1, view = islandPresentation(number), locked = number === 3 && !adventure.unlocked;
+    return { island: number, current: number === islandNumber(), emoji: view.icon, name: view.title, short: view.short, activity: view.activity,
+      note: locked ? 'いぬさんに おはなを とどけよう' : view.focus, detail: view.hint, state: locked ? 'lock' : 'on',
+      onClick: () => {
+        ui.closePanel();
+        if (number === 1) returnFirst();
+        else if (number === 2) visitSecond();
+        else if (number === 3) { if (adventure.unlocked) visitForest(); else { returnFirst(true); adventure.choose('flower'); } }
+        else visitLearningIsland(number);
+      } };
+  }) });
 }
 function leaveArea() {
   quests.stop(); help.stop(); adventure.stop(); harborErrands.stop(); learning.close(); endAllFishing(); voice.stop();
@@ -521,7 +566,7 @@ const playTimer=new PlayTimer(save,persist,{
   onDue:()=>{learning.close();input.reset();input.enabled=false;player.setTarget(null);voice.stop();timeUI.show(true);},
 });
 $('btnQuestHint').onclick=()=>{
-  if (!saveBlocked && !invitation.dialogOpen && !landmark?.active && mode==='play' && place==='island' && !help.focused && quests.state==='active') quests.showHint();
+  if (canAssist() && !help.focused && quests.state==='active') quests.showHint();
 };
 
 function unlockSound() {
@@ -623,15 +668,15 @@ function startGame() {
   player.model.root.visible = true;
   egg.visible = false;
   player.reset();
+  mode = 'play';
   snapCamera();
   $('title').classList.add('hidden');
   maker.hide();
   ui.showHUD(true);
   input.enabled = true;
-  mode = 'play';
   invitation.beginSession();
   // かくにんようの がめんは、えらんだ おおきさの ままで みる
-  if (!developerScenario) requestLandscape();
+  if (!developerScenario) requestGameScreen();
   help.start();
   adventure.group.visible = true;
   adventure.render();
@@ -674,13 +719,12 @@ function backToTitle() {
   return true;
 }
 
-function requestLandscape() {
+function requestGameScreen() {
   const standalone = window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
   const el = document.documentElement;
-  const lock = () => screen.orientation?.lock?.('landscape').catch(() => {});
   if (!standalone && el.requestFullscreen && !document.fullscreenElement) {
-    el.requestFullscreen({ navigationUI: 'hide' }).then(lock).catch(() => {});
-  } else lock();
+    el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
   navigator.wakeLock?.request('screen').catch(() => {});
 }
 
@@ -709,6 +753,16 @@ $('btnHome').addEventListener('click', openHomeSummary);
 $('questCard').addEventListener('click', () => !invitation.dialogOpen && !landmark?.active && (harborErrands.focused ? harborErrands.repeat() : adventure.focused ? adventure.repeat() : place === 'school' ? school.repeat() : place === 'island' ? (help.focused ? help.repeat() : quests.repeat()) : null));
 $('btnZukan').addEventListener('click', () => openZukan());
 $('btnCloset').addEventListener('click', () => openCloset());
+$('btnBag').onclick = () => {
+  if (!canAssist() || help.focused) return;
+  openPanel({
+    title:'🎒 リュック', tabs:[{id:'bag',label:'リュック'}],
+    grid:()=>[
+      {emoji:'📖',name:'ずかん',state:'off',onClick:()=>{ui.closePanel();openZukan();}},
+      {emoji:'👕',name:'きせかえ',state:'off',onClick:()=>{ui.closePanel();openCloset();}},
+    ],
+  });
+};
 
 // ------------------------------------------------ ずかん・きせかえ
 function openPanel(opts) {
@@ -791,10 +845,16 @@ input.onTap = (x, y) => {
     else openIslandActivity(spot.help);
     return true;
   }}
-  if (place !== 'school' && tapPlayer(x, y)) return true;
-  if (!['school','room'].includes(place)) return false;
+  if (place !== 'school' && place !== 'room') return tapPlayer(x, y);
   setRay(x, y);
-  return place === 'school' ? school.tap(raycaster) : room.tap(raycaster, x, y);
+  // たてもちでも、出口の緑の輪と主人公のタップ範囲が重なったときは出口に歩く。
+  const exitMat = env().exitMat;
+  if (raycaster.intersectObject(exitMat, false).length) {
+    player.setTarget(exitMat.getWorldPosition(new THREE.Vector3()));
+    return true;
+  }
+  if (place === 'school') return school.tap(raycaster, x, y, window.innerWidth, window.innerHeight);
+  return tapPlayer(x, y) || room.tap(raycaster, x, y);
 };
 
 /** じぶんの キャラを タップ → くすぐったい！ */
@@ -888,9 +948,7 @@ function cameraGoal() {
   }
   if (place === 'school' || place === 'room') {
     const [origin, cam] = place === 'school' ? [SCHOOL_ORIGIN, SCHOOL_CAM] : [ROOM_ORIGIN, ROOM_CAM];
-    const dx = (player.pos.x - origin.x) * cam.follow;
-    camTarget.copy(origin).add(cam.pos).setX(origin.x + dx);
-    lookTarget.copy(origin).add(cam.look).setX(origin.x + dx);
+    setInteriorCameraGoal(origin, cam, player.pos, camera, camTarget, lookTarget);
   } else {
     const harbor=place==='forest';
     const number=islandNumber();
@@ -900,7 +958,7 @@ function cameraGoal() {
     // しまの かくどは、あんないや ボタンの ひょうじで かえない。
     const visibleHud=mode==='play';
     const compactHud=visibleHud&&window.innerWidth>window.innerHeight&&window.innerHeight<=400;
-    setConceptCameraGoal(number,cameraSubject,view,camTarget,lookTarget,compactHud,visibleHud);
+    setConceptCameraGoal(number,cameraSubject,view,camTarget,lookTarget,compactHud,visibleHud,window.innerWidth/window.innerHeight);
     if(harbor){camTarget.x+=FOREST_ORIGIN.x;lookTarget.x+=FOREST_ORIGIN.x;}
   }
 }
@@ -910,6 +968,7 @@ function snapCamera() {
   camera.position.copy(camTarget);
   lookAt.copy(lookTarget);
   camera.lookAt(lookAt);
+  camera.updateMatrixWorld();
 }
 
 const PLACES = {
@@ -1049,13 +1108,36 @@ climate.onRainEnd = (snow) => {
 };
 
 // ------------------------------------------------ リサイズ・向き
+let lastWidth = 0, lastHeight = 0;
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
+  if (w < 1 || h < 1) return;
+  // アドレスバーだけが伸縮したときは歩行を止めない。
+  const changed = lastWidth && (w !== lastWidth || (w <= h) !== (lastWidth <= lastHeight));
+  if (changed) {
+    input.reset();
+  }
+  // 吹き出しの候補からも切り欠きとホームバーを外す。
+  const style = getComputedStyle(document.documentElement);
+  const inset = side => parseFloat(style.getPropertyValue('--safe-' + side)) || 0;
+  unsafeEdges.length = 0;
+  if (inset('t')) unsafeEdges.push({left:0, top:0, right:w, bottom:inset('t')});
+  if (inset('b')) unsafeEdges.push({left:0, top:h-inset('b'), right:w, bottom:h});
+  if (inset('l')) unsafeEdges.push({left:0, top:0, right:inset('l'), bottom:h});
+  if (inset('r')) unsafeEdges.push({left:w-inset('r'), top:0, right:w, bottom:h});
+  previousBubble = null;
+  lastWidth = w;
+  lastHeight = h;
   renderer.setPixelRatio(renderPixelRatio(w,h,window.devicePixelRatio));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.fov = camera.aspect < 1.5 ? 56 : 48;
+  camera.fov = w <= h ? 64 : camera.aspect < 1.5 ? 56 : 48;
   camera.updateProjectionMatrix();
+  if (mode === 'play') {
+    snapCamera();
+    // 中断中は通常の描画ループが止まるため、消えた背景をここで描き直す。
+    if (homePaused || playTimer.paused || saveBlocked || developerMenuOpen()) renderer.render(scene, camera);
+  }
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
@@ -1078,6 +1160,7 @@ camera.position.set(30, 16, 30);
 let last = performance.now();
 let time = 0;
 let hudClock = 0;
+let hudPlace = null;
 
 function frame(now) {
   if(landmark?.active && (mode!=='play'||saveBlocked||islandLoading||homePaused||playTimer.paused||developerMenuOpen()||ui.panelOpen||transitioning))landmark.stop();
@@ -1092,16 +1175,25 @@ function frame(now) {
   $('btnLearning').classList.toggle('hidden', island === 1 || ['school','room'].includes(place));
   $('btnIslandHelp').classList.toggle('hidden', island === 1 || ['school','room'].includes(place));
   $('btnTown').classList.toggle('hidden', !['forest', 'town'].includes(place));
-  $('btnTown').querySelector('span').textContent = place === 'town' ? 'みなと' : 'くらし';
-  $('btnTown').setAttribute('aria-label', place === 'town' ? 'みなとへ もどる' : 'くらしの ひろばへ いく');
-  $('btnIslands').querySelector('span').textContent = place === 'island' ? 'つぎの しま' : 'しま';
-  $('btnIslands').setAttribute('aria-label', place === 'island' ? 'だいにの しまへ いく' : 'しまを えらぶ');
+  // しまが かわった ときだけ、かわらない もじと いろを ぬりなおす。
+  if (hudPlace !== place) {
+    hudPlace = place;
+    const view = islandPresentation(island);
+    document.body.dataset.island = String(island);
+    document.body.dataset.place = place;
+    document.body.dataset.learningStage = view.stage;
+    $('btnTown').querySelector('span').textContent = place === 'town' ? 'みなと' : 'くらし';
+    $('btnTown').setAttribute('aria-label', place === 'town' ? 'みなとへ もどる' : 'くらしの ひろばへ いく');
+    $('btnIslands').querySelector('span').textContent = place === 'island' ? 'つぎの しま' : 'しま';
+    $('btnIslands').setAttribute('aria-label', place === 'island' ? 'だいにの しまへ いく' : 'しまを えらぶ');
+    $('btnAdventure').querySelector('.side-label').textContent = place === 'forest' ? 'おつかい' : 'ぼうけん';
+    $('btnAdventure').setAttribute('aria-label', place === 'forest' ? 'みなとの おつかい' : 'ぼうけん');
+    $('placeLabel').textContent = `${view.icon} ${island} / 8　${view.title}`;
+    $('placeLabel').setAttribute('aria-label', `だい${island}の しま。${view.title}。${view.focus}`);
+  }
   if (place !== 'forest') $('adventureBack').classList.toggle('hidden', true);
   $('bells').classList.toggle('hidden', island < 3);
   $('btnAdventure').classList.toggle('hidden', mode !== 'play' || place !== 'forest' || help.focused || adventure.focused || harborBusy() || learning.opened);
-  $('btnAdventure').querySelector('.side-label').textContent = place === 'forest' ? 'おつかい' : 'ぼうけん';
-  $('btnAdventure').setAttribute('aria-label', place === 'forest' ? 'みなとの おつかい' : 'ぼうけん');
-  $('placeLabel').textContent = `だい${['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち'][island]}の しま・${islandRules(island).name}`;
   $('placeLabel').classList.toggle('hidden', mode !== 'play' || adventure.focused || harborBusy() || learning.opened || ['school', 'room'].includes(place) || (place === 'island' && quests.state !== 'idle'));
   if(!playTimer.tick(mode==='play'&&!saveBlocked&&!document.hidden&&!homePaused&&!developerMenuOpen())) { pauseInvitation(); requestAnimationFrame(frame); return; }
   if(islandLoading){pauseInvitation();last=now;renderer.render(scene,camera);requestAnimationFrame(frame);return;}
@@ -1133,12 +1225,12 @@ function frame(now) {
         if (g) player.setTarget(g);
       }
     }
-    if (!help.modal && !adventure.modal && !harborErrands.modal && !learning.modal && !invitation.dialogOpen && !landmark?.active && !ui.panelOpen && !transitioning) player.update(dt, input, env(), audio);
+    if (walkingAllowed()) player.update(dt, input, env(), audio);
     if (['island', 'forest'].includes(place) && !learning.opened && !invitation.dialogOpen && !landmark?.active && !ui.panelOpen && !transitioning) adventure.update(dt, time);
     if (place === 'forest' && !learning.opened && !invitation.dialogOpen && !landmark?.active && !ui.panelOpen && !transitioning) harborErrands.update(dt, time, presentationDt);
     if (saveBlocked) { pauseInvitation(); requestAnimationFrame(frame); return; }
     if (!learning.opened && !ui.panelOpen && !invitation.dialogOpen && !landmark?.active && !transitioning) boatCheck();
-    if (place === 'island' && !learning.opened && !invitation.dialogOpen && !landmark?.active) {
+    if (place === 'island' && !learning.opened && !invitation.dialogOpen && !landmark?.active && !ui.panelOpen && !transitioning) {
       animals.update(dt, time, player);
       if (saveBlocked) { pauseInvitation(); requestAnimationFrame(frame); return; }
       if (!ui.panelOpen && !transitioning && !adventure.focused && !adventure.modal) help.update(dt, time);
@@ -1170,14 +1262,18 @@ function frame(now) {
     player.animate(dt, 0);
     const P = player.pos;
     if (mode === 'maker') {
-      // キャラを がめんの ひだりに（みぎは ボタン）
+      // 横は左、縦は操作パネルの上にキャラを映す。
       player.yaw = Math.sin(time * 0.7) * 0.6;
-      camTarget.set(P.x + 2.3, P.y + 1.5, P.z + 5.2);
-      lookTarget.set(P.x + 2.3, P.y + 0.95, P.z);
+      const tall = camera.aspect <= 1;
+      camTarget.set(P.x + (tall ? 0 : 2.3), P.y + 1.5, P.z + (tall ? 7.45 : 5.2));
+      lookTarget.set(camTarget.x, P.y + (tall ? -1.15 : .95), P.z);
     } else {
       const a = Math.sin(time * 0.25) * 0.6;
+      if (mode === 'title') player.yaw = a;
       camTarget.set(P.x + Math.sin(a) * 6.5, P.y + 2.4, P.z + Math.cos(a) * 6.5);
-      lookTarget.set(P.x, P.y + 1.1, P.z);
+      // 背の低い縦画面では、たまごと足元を開始ボタンより上に置く。
+      const aim = camera.aspect <= 1 ? .2 + .9 * THREE.MathUtils.smoothstep(window.innerHeight, 560, 780) : 1.1;
+      lookTarget.set(P.x, P.y + aim, P.z);
     }
     player.sync();
     if (mode === 'hatch' || egg.visible) {
@@ -1227,8 +1323,8 @@ function frame(now) {
   effects.update(dt, time, player.pos);
   if (closetPreview.active) {
     const width = window.innerWidth, height = window.innerHeight;
-    const previewWidth = $('closetPreview').getBoundingClientRect().width;
-    closetPreview.render(renderer, width, height, previewWidth);
+    const preview = $('closetPreview').getBoundingClientRect();
+    closetPreview.render(renderer, width, height, preview.width, preview.height);
   } else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }

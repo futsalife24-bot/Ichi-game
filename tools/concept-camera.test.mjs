@@ -8,7 +8,9 @@ import { conceptHeight, conceptWalkHeight } from '../src/concept-terrain.js';
 import { buildConceptBridges } from '../src/concept-structures.js';
 import { ConceptScenery } from '../src/concept-scenery.js';
 import { buildForestDetail } from '../src/concept-forest-detail.js';
-import { conceptBridgeCameraWeight, setConceptCameraGoal } from '../src/concept-camera.js';
+import { conceptBridgeCameraWeight, setConceptCameraGoal, setInteriorCameraGoal } from '../src/concept-camera.js';
+import { SCHOOL_CAM, SCHOOL_ORIGIN } from '../src/school.js';
+import { ROOM_CAM, ROOM_ORIGIN, Room } from '../src/room.js';
 import { makeAvatar, PRESETS } from '../src/characters.js';
 import { makeBoat, DOCK } from '../src/forest.js';
 import { getHeight, LANDMARKS } from '../src/world.js';
@@ -26,6 +28,55 @@ function goals(number, position, compactHud = false, visibleHud = false) {
   const weight = setConceptCameraGoal(number, position, view, eye, target, compactHud, visibleHud);
   return { view, eye, target, weight };
 }
+
+test('縦の８島では、橋の上も足先から耳まで操作の間に収まる', () => {
+  const eye = new THREE.Vector3(), target = new THREE.Vector3();
+  for (let n=1; n<=8; n++) {
+    const layout = CONCEPT_LAYOUTS[n];
+    const bridges = layout.bridges ?? (layout.bridge ? [layout.bridge] : []);
+    const points = [layout.spawn ?? [0, 0], ...bridges.flatMap(({a, b}) =>
+      [a, b, [(a[0]+b[0])/2, (a[1]+b[1])/2]])];
+    for (const [x,z] of points) for (const aspect of [320/568,390/844,768/1024]) {
+      const p = new THREE.Vector3(x, 1, z);
+      const camera = new THREE.PerspectiveCamera(64, aspect, .1, 700);
+      setConceptCameraGoal(n,p,layout.camera??CONCEPT_CAMERA,eye,target,false,true,aspect);
+      camera.position.copy(eye); camera.lookAt(target); camera.updateMatrixWorld();
+      for (const y of [rabbitBounds.min.y,rabbitBounds.max.y]) {
+        const v = p.clone().setY(p.y+y).project(camera);
+        assert.ok(Math.abs(v.x)<.25 && v.y>-.36 && v.y<.36 && Math.abs(v.z)<1, `第${n}島 ${x},${z}`);
+      }
+    }
+  }
+});
+
+test('縦の教室と部屋は両端と出口が見え、画面から床を指せる', () => {
+  for (const [origin,cam] of [[SCHOOL_ORIGIN,SCHOOL_CAM],[ROOM_ORIGIN,ROOM_CAM]]) {
+    for (const aspect of [320/568,390/844,768/1024,1]) {
+      const camera = new THREE.PerspectiveCamera(64,aspect,.1,700);
+      const target = new THREE.Vector3(), ray = new THREE.Raycaster();
+      setInteriorCameraGoal(origin,cam,origin,camera,camera.position,target);
+      camera.lookAt(target); camera.updateMatrixWorld();
+      for (const x of [-cam.halfWidth,0,cam.halfWidth]) for (const z of [cam.front,2*cam.middle-cam.front]) {
+        const floor = origin.clone().add(new THREE.Vector3(x,0,z)), v=floor.clone().project(camera);
+        assert.ok(Math.abs(v.x)<1 && Math.abs(v.y)<.8 && Math.abs(v.z)<1);
+        ray.setFromCamera(v,camera);
+        assert.ok(ray.ray.distanceToPoint(floor)<1e-8);
+      }
+    }
+  }
+});
+
+test('回転で家具を離しても配置や向きの記録は変わらない', () => {
+  const piece = {x:2,z:3,mesh:new THREE.Object3D()};
+  const room = Object.create(Room.prototype);
+  room.pieces=[piece]; piece.mesh.userData.piece=piece;
+  room.pick=()=>{};
+  room.tap({intersectObjects:()=>[{object:piece.mesh}]},100,200);
+  piece.x=piece.mesh.position.x=-1;
+  room.cancelDrag();
+  assert.equal(room.drag,null);
+  assert.deepEqual([piece.x,piece.z,piece.mesh.position.x,piece.mesh.position.z],[2,3,2,3]);
+});
 
 test('通常の大小画面は一段高い約25度の俯瞰方向を全八島で保つ', () => {
   const reference = new THREE.Vector3(-1.8, -17.75, -38).normalize();
@@ -45,20 +96,20 @@ test('通常の大小画面は一段高い約25度の俯瞰方向を全八島で
         assert.ok(direction.distanceTo(reference) < 1e-12, `第${number}島の視線角が違う`);
         assert.ok(Math.abs((target.y - eye.y) + 17.75) < 1e-9, `第${number}島の地形追従と視線角`);
         if (number !== 4 || x !== layout.hero[0] || z !== layout.hero[1])
-          assert.ok(Math.abs(eye.y - position.y - 18.7 * .88) < 1e-9, `第${number}島の通常位置の高さ`);
+          assert.ok(Math.abs(eye.y - position.y - 18.7 * (number === 6 ? .88 : .84)) < 1e-9, `第${number}島の通常位置の高さ`);
       }
     }
   }
 });
 
-test('全八島の到着時は従来より12%近づき、俯角と画面の大小による距離を変えない', () => {
+test('全八島の到着時は従来より16%近づき、俯角と画面の大小による距離を変えない', () => {
   const previousDistance = Math.hypot(2.4, 18.7, 28);
   for (const [id, layout] of Object.entries(CONCEPT_LAYOUTS)) {
     const number = Number(id), [x, z] = layout.spawn;
     const position = new THREE.Vector3(x, conceptWalkHeight(number, x, z), z);
     for (const compactHud of [false, true]) {
       const { eye } = goals(number, position, compactHud, true);
-      assert.ok(Math.abs(eye.distanceTo(position) / previousDistance - .88) < 1e-9, `第${number}島の寄り具合が違う`);
+      assert.ok(Math.abs(eye.distanceTo(position) / previousDistance - (number === 6 ? .88 : .84)) < 1e-9, `第${number}島の寄り具合が違う`);
     }
   }
 });
@@ -333,14 +384,14 @@ test('通常プレイでは島メニューの開閉によらず共通俯瞰を�
     $: () => ({ classList: { contains: () => state.hidden } }),
   };
   vm.runInNewContext(`${cameraGoalSource}\ncameraGoal()`, context);
-  assert.deepEqual(selected.pop(), [true, true]);
-  state.hidden = true;vm.runInNewContext('cameraGoal()', context);assert.deepEqual(selected.pop(), [true, true]);
+  assert.deepEqual(selected.pop(), [true, true, 667/375]);
+  state.hidden = true;vm.runInNewContext('cameraGoal()', context);assert.deepEqual(selected.pop(), [true, true, 667/375]);
   state.hidden = false;context.window.innerHeight = 720;context.window.innerWidth = 1280;
-  vm.runInNewContext('cameraGoal()', context);assert.deepEqual(selected.pop(), [false, true]);
+  vm.runInNewContext('cameraGoal()', context);assert.deepEqual(selected.pop(), [false, true, 1280/720]);
   context.window.innerHeight = 667;context.window.innerWidth = 375;
-  vm.runInNewContext('cameraGoal()', context);assert.deepEqual(selected.pop(), [false, true]);
+  vm.runInNewContext('cameraGoal()', context);assert.deepEqual(selected.pop(), [false, true, 375/667]);
   context.window.innerHeight = 375;context.window.innerWidth = 667;context.mode = 'title';
-  vm.runInNewContext('cameraGoal()', context);assert.deepEqual(selected.pop(), [false, false]);
+  vm.runInNewContext('cameraGoal()', context);assert.deepEqual(selected.pop(), [false, false, 667/375]);
 });
 
 test('名物を眺める平行移動は低い描画頻度でも向きを保ち、行き過ぎない',()=>{

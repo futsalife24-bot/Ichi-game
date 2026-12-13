@@ -1,3 +1,4 @@
+import { validGrowth } from './learning-growth.js';
 // ８つの しまの あそび。えと ものを うごかして たしかめる。
 const A = (id, title, type, icon, assets, data = {}) => ({ id, island: Number(id.slice(1, 3)), help: id.includes('-H'), title, type, icon, assets, ...data });
 
@@ -57,6 +58,9 @@ export function initialActivityState(id) {
 }
 export function validIslandActivityState(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (value.retries !== undefined && !bounded(value.retries, 2)) return false;
+  if (value.guided !== undefined && typeof value.guided !== 'boolean') return false;
+  if (value.historyIncomplete !== undefined && typeof value.historyIncomplete !== 'boolean') return false;
   const a = activityById(value.id);
   const maxPick = a?.items?.length ?? a?.pieces?.length ?? a?.guests ?? a?.total ?? a?.groups?.[1] ?? 0;
   const base = Boolean(a && bounded(value.phase, 4) && bounded(value.guideStage, 2) && Array.isArray(value.picks) && value.picks.length <= 24 && value.picks.every((n) => bounded(n, maxPick - 1)) && new Set(value.picks).size === value.picks.length
@@ -87,6 +91,7 @@ export function validIslandActivityState(value) {
 }
 export function validIslandActivityProgress(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (!validGrowth(value)) return false;
   if (value.version !== 1 || !Array.isArray(value.completed) || value.completed.length > ISLAND_ACTIVITIES.length) return false;
   if (!value.completed.every((id) => typeof id === 'string' && activityById(id)) || new Set(value.completed).size !== value.completed.length) return false;
   if (value.decor !== undefined && !validIslandActivityDecor(value.decor)) return false;
@@ -103,6 +108,8 @@ export function validateIslandActivityProgress(value) {
   if (value === undefined || value === null) return { version: 1, completed: [], current: null };
   if (!validIslandActivityProgress(value)) throw new TypeError('あそびの きろくが こわれています');
   return { version: 1, completed: [...value.completed], current: value.current ? { ...value.current, picks: [...value.current.picks], bins: [...value.current.bins], placed: [...value.current.placed] } : null,
+    ...(value.growth && { growth: structuredClone(value.growth) }),
+    ...(value.practice && { practice: structuredClone(value.practice) }),
     ...(value.decor === undefined ? {} : { decor: { ...value.decor, chairs: [...value.decor.chairs] } }) };
 }
 

@@ -2,6 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { renderPixelRatio, updateHomeWorld } from '../src/render-budget.js';
+import { buildConceptGardens } from '../src/concept-gardens.js';
+import { CONCEPT_LAYOUTS } from '../src/concept-island-layout.js';
+
+test('第一島の花を残したまま庭全体を五十万三角形以内に収める',()=>{
+  const group=new THREE.Group();
+  buildConceptGardens({number:1,layout:CONCEPT_LAYOUTS[1],group});
+  let flowers=0,triangles=0;
+  group.traverse(o=>{
+    if(!o.isMesh)return;
+    if([0xf5cd68,0xffdf83].includes(o.material.color.getHex()))flowers+=o.count;
+    triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.count??1);
+  });
+  assert.equal(flowers,2826);
+  assert.ok(triangles<=500000, String(triangles));
+});
 
 test('小さい高密度画面は描画ピクセルを抑え、等倍と大画面の解像度を守る', () => {
   assert.equal(renderPixelRatio(844,390,3),1.5);
