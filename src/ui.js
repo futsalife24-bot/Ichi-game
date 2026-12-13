@@ -102,9 +102,28 @@ export class UI {
   subtitle(text, ms = 2500, who = null) {
     const full = noBreak(text);
     this.subName.textContent = who?.name ?? '';
-    this.subName.classList.toggle('hidden', !who);
+    this.subName.classList.toggle('hidden', !who || Boolean(who.onTalk));
     this.subtitleEl.classList.add('show');
     clearInterval(this.typeTimer);
+    clearTimeout(this.subTimer);
+    // おさそいの こえに さわっても、うしろの じめんへ あるかない。
+    if (who?.onTalk) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'invitation-call';
+      button.textContent = `${who.icon} ${full}`;
+      button.setAttribute('aria-label', `${who.name}と はなす。 ${text}`);
+      button.onclick = who.onTalk;
+      this.subText.replaceChildren(button);
+      const hide = () => {
+        if (this.subText.firstChild !== button) return;
+        this.subtitleEl.classList.remove('show');
+        this.subText.replaceChildren();
+      };
+      who.signal.addEventListener('abort', hide, { once: true });
+      this.subTimer = setTimeout(hide, ms);
+      return;
+    }
     let n = 0;
     const shown = document.createElement('span');
     const rest = document.createElement('span');
@@ -118,7 +137,6 @@ export class UI {
     };
     step();
     this.typeTimer = setInterval(step, 35);
-    clearTimeout(this.subTimer);
     this.subTimer = setTimeout(() => this.subtitleEl.classList.remove('show'), ms + (who ? 600 : 0));
   }
 

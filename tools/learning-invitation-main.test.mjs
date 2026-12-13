@@ -10,6 +10,7 @@ import { freshSave } from '../src/save.js';
 import { conceptWalkHeight } from '../src/concept-terrain.js';
 import { INVITATION_WORLD_PLACES } from '../src/learning-invitation-world.js';
 import { bubbleLayoutChanged } from '../src/play-controls.js';
+import { UI } from '../src/ui.js';
 
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const connection = main.match(/const learning = new IslandLearning\([\s\S]*?onFree: \(\) => refreshActivityInput\(\) \}\);/)[0];
@@ -269,8 +270,8 @@ test('第二島の活動完了後に招待保存だけ失敗しても、再入�
   context.invitationWorld.dispose();resumed.context.invitationWorld.dispose();
 }));
 
-function secondShore() {
-  const s = setup(), c = s.context;
+function secondShore(s = setup()) {
+  const c = s.context;
   c.islandNumber = () => 2;
   c.place = 'second';
   s.area.groundAt = (x,z) => conceptWalkHeight(2,x,z);
@@ -279,6 +280,34 @@ function secondShore() {
   c.updateInvitation(.016,1000);
   return s;
 }
+
+test('声と一緒に出るおさそいも押せて、ほかの字幕に切り替われば操作を残さない', () => browser(() => {
+  const s = setup(), c = s.context;
+  const ui = Object.assign(Object.create(UI.prototype), {
+    subtitleEl:new FakeElement('div'), subName:new FakeElement('div'), subText:new FakeElement('div'),
+  });
+  c.voice.say = (line, options) => { c.voice.token++; ui.subtitle(line.sub, 3000, options?.who); };
+  try {
+    secondShore(s);
+    const call = ui.subText.firstChild;
+    assert.match(call.textContent,/🐑.*いっしょに.*あそぼう/);
+    assert.equal(call.tagName,'button');
+    call.onclick();
+    assert.ok(s.player.target);
+    assert.equal(ui.subtitleEl.classList.contains('show'),false);
+    assert.equal(ui.subText.children.length,0);
+    c.invitationWorld.stopWalk();
+    c.updateInvitation(.016,50000);
+    assert.equal(ui.subText.firstChild.tagName,'button');
+    ui.subtitle('がっこうに ついたよ');
+    c.invitation.stopOwnVoice();
+    assert.equal(ui.subtitleEl.classList.contains('show'),true);
+    assert.equal(ui.subText.children.some(node=>node.tagName==='button'),false);
+    assert.equal(s.player.target,null);
+  } finally {
+    clearInterval(ui.typeTimer); clearTimeout(ui.subTimer); c.invitationWorld.dispose();
+  }
+}));
 
 test('遠い羊のふきだしも手元のボタンも、押してから到着したときだけ会話を開く', () => browser(({button}) => {
   for (const way of ['ふきだし','手元','羊']) {

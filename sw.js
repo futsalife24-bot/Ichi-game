@@ -1,5 +1,5 @@
 // オフラインでも あそべるように ファイルを キャッシュする
-const VERSION = 'kirakira-v71-resident-talk';
+const VERSION = 'kirakira-v72-resident-call';
 const ASSETS = [
   './',
   './index.html',

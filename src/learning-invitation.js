@@ -98,12 +98,17 @@ export class LearningInvitation {
     if (visible && !this.dialogOpen && state.phase==='awaiting' && canSpeak && this.voiceEnabled() && Number.isFinite(now) && now-this.lastVoice>=interval) {
       this.lastVoice=now;
       this.callCount++;
-      this.say({say:INVITATION_CALL_LINE,sub:INVITATION_CALL_LINE,lang:'ja'});
+      this.call?.abort();
+      this.call=new AbortController();
+      this.say({say:INVITATION_CALL_LINE,sub:INVITATION_CALL_LINE,lang:'ja'}, {
+        who: { name:this.residentName, icon:this.residentIcon, onTalk:this.bubble?.onclick, signal:this.call.signal },
+      });
     }
   }
 
   talk(nearResident=this.nearResident) {
     if (!this.active || !nearResident || !this.visible || this.state?.phase==='done') return false;
+    this.call?.abort();
     this.dialogOpen=true;this.render(true);return true;
   }
 
@@ -188,12 +193,14 @@ export class LearningInvitation {
     return true;
   }
 
-  say(line) {
-    this.voice?.say?.(line);
+  say(line, options) {
+    this.voice?.say?.(line, options);
     this.voiceToken=Number.isInteger(this.voice?.token)?this.voice.token:null;
   }
 
   stopOwnVoice() {
+    this.call?.abort();
+    this.call=undefined;
     if (this.voiceToken !== undefined && (this.voiceToken === null || this.voice?.token === this.voiceToken)) this.voice?.stop?.();
     this.voiceToken=undefined;
   }

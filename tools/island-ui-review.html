@@ -97,7 +97,7 @@ function inspect(){
   if(!doc)return{状態:'ゲームの読み込み待ち'};
   const viewport={width:doc.defaultView.innerWidth,height:doc.defaultView.innerHeight};
   const scope=[...doc.querySelectorAll('[aria-modal="true"], #panel')].find(el=>el.getClientRects().length) || doc;
-  const controls=[...scope.querySelectorAll('button, summary, [role="button"], #joyZone, #pills .pill, #placeLabel, #subtitle.show, .world-activity-heading, .world-activity-feedback')].filter(element=>{
+  const controls=[...scope.querySelectorAll('button, summary, [role="button"], #joyZone, #pills .pill, #placeLabel, #subtitle.show:not(:has(button)), .world-activity-heading, .world-activity-feedback')].filter(element=>{
     if(element.closest('#developerPanel, details:not([open]) .world-activity-help-body'))return false;
     const rect=element.getBoundingClientRect(),style=doc.defaultView.getComputedStyle(element);
     return rect.width>0&&rect.height>0&&style.visibility!=='hidden'&&style.opacity!=='0';

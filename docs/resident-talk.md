@@ -22,6 +22,20 @@
 
 実機で本人が確認したのは前回の縦横対応。今回の変更後の実機、お子さん自身での遊びやすさ、すべての地点や端末での到達性は未確認。
 
+## 公開結果
+
+[作業版 58e8aac](https://github.com/futsalife24-bot/Ichi-game/commit/58e8aacd75bf72c272abaeb919c57b9af7645b26) の[検査](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49115647802)と[変更申請 #46](https://github.com/futsalife24-bot/Ichi-game/pull/46) の[検査](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49115686193)が成功。本人承認に基づき [main の 3f1f233](https://github.com/futsalife24-bot/Ichi-game/commit/3f1f233e7b4d734605ce16c7af4ac5dcef1105e3) に反映。公開版と検証した作業版は全ファイルが一致した。公開版の[検査](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49115859646)と[Pages 配信](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49115859692)が成功。 音声 `voice/gemini/4f1e0320.mp3` の初回取得のみ503。再取得で200となり975件すべて原本と一致した。
+
+[公開サイト](https://futsalife24-bot.github.io/Ichi-game/) の一時データで、縦で羊に触れた後に横へ回転して返事、横で頭上のボタンから遊びの選択、羊が画面外にいるときに操作列から歩いて到着するところを確認した。
+
+## 声と一緒に出る呼びかけ
+
+上記の確認時、声と一緒に出る「いっしょに あそぼう！」を触ると、その下の地面を目指し、第二島で羊から離れて森の奥に進む状況を再現した。この呼びかけも同じ会話へつなぐ。`0748afc` で公開版と同一内容の作業履歴をつなぎ、以下を追加した。
+
+- `src/learning-invitation.js` から、住民の誘いだけに会話操作と中断の通知を渡す。`src/ui.js` と `src/learning-invitation.css` で、動物の絵と文をひとつのボタンにし、別の字幕や中断後には残さない。`sw.js` でオフライン用の版も更新する。
+- `tools/learning-invitation-main.test.mjs` で字幕の切り替えと歩行を検証。`tools/island-ui-review.html` では操作できる字幕をボタンとして測り、外枠との二重計上を避ける。
+- 一時データの起動直後、声と一緒に出る呼びかけを１回押す。320×568と568×320で羊へ歩き、到着して会話が開くところまで確認。音声の変更や新規生成はない。
+
 ## 作業範囲
 
 [Ichi-game](https://github.com/futsalife24-bot/Ichi-game) の [作業ブランチ](https://github.com/futsalife24-bot/Ichi-game/tree/codex/island-ui-lightweight-polish)、`D:/Archive/Codex/2026-10-03/codex-ichi-game-futsalife24-bot-ichi/work/Ichi-game`。開始版 `5debb1c9528b4516782694ff7cb5ac903e8b164c`。公開前の main `c6a6c02e9022e71183d63896a121480f8dc95ac0` と前回の作業版 `fa04d51` は全ファイルが一致し、`2517731` で内容を変えず履歴をつないだ。

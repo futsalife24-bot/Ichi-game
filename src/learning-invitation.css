@@ -19,6 +19,15 @@
 }
 .learning-invitation-bubble:active { transform: translateY(2px); }
 .learning-invitation-bubble[data-walking="true"] { background: #d8fac4; color: #225230; }
+body #hud #subtitle:has(.invitation-call) {
+  padding: 0; transition: none; background: transparent; box-shadow: none;
+}
+#subtitle:has(.invitation-call)::after { display: none; }
+#subtitle .invitation-call {
+  pointer-events: auto; width: 100%; min-height: 44px; padding: 5px 9px;
+  border: 2px solid #ffdf78; border-radius: 16px; background: #fffdf3; color: #533610;
+  box-shadow: 0 3px 0 #a26924; font: inherit; line-height: 1.25;
+}
 .invitation-speaker { font-weight: 800; font-size: 1.15rem; color: #336348; }
 .learning-invitation-card[data-phase="awaiting"] button:first-of-type::before { content: '🎈  '; }
 .learning-invitation-card[data-phase="awaiting"] button:last-of-type::before { content: '👣  '; }
