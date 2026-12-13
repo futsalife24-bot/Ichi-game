@@ -32,3 +32,14 @@
 - 最終修正後にも第三島で緑の輪の１タップで自宅から広場に戻れることを確認。第八島で運べる椅子が２脚→１脚→０脚と減り、運び始めると「もつ」が消えた。回転の照合中に２脚目を置いた試行は状態不一致だったため、回転の照合が完了してから置くよう分けて再試行。両方向で持ち物と進行が一致し、完了した。Chrome の検証タブの応答が遅く接続が切れた際も、同じタブの記録を再読して継続できた。
 - `node --import ./tools/register.mjs --test --test-concurrency=2 tools/*.test.mjs` は476件全件成功、失敗・スキップ０件。台帳、島別配信素材、森７種・港10種、贈り物24件、出荷音声843件を確認。検査ログは手元の `output/orientation-ready-tests.log` などに保存。
 - 実機の回転センサー、ホーム画面に追加済みのアプリの更新・完全オフライン起動、お子さんによる試遊は未確認。切り欠きの検証は余白を再現したもの。
+
+## 公開と照合　2026-12-13
+
+[キラキラ アイランド](https://futsalife24-bot.github.io/Ichi-game/) に公開済み。[変更申請 #45](https://github.com/futsalife24-bot/Ichi-game/pull/45) は [作業版 fa04d51](https://github.com/futsalife24-bot/Ichi-game/commit/fa04d512744c7496242e60f3a0bbc4c48b705701) を対象とし、公開前の [作業ブランチの検査](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49097136069) と [変更申請の検査](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49097190683) が成功。更新前の main は `2b17916dc1e6ce206ef10ebd458995330b1ad96e`。統合後の [main の c6a6c02](https://github.com/futsalife24-bot/Ichi-game/commit/c6a6c02e9022e71183d63896a121480f8dc95ac0) と作業版のファイル一式は Git で一致。[公開元の検査](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49097398876) と [GitHub Pages の公開処理](https://github.com/futsalife24-bot/Ichi-game/actions/runs/49097398916) がともに成功した。
+
+- 配信対象の975件は本体４件、ソース107件、外部ライブラリー３件、アイコン４件、島素材13件、音声一覧１件、録音843件。[照合結果](screen-orientation-release-check.json)の `records` で全件が応答200、SHA-256がGitの原本と一致。初回19時19分の `voice/gemini/6fcd49a3.mp3` だけ応答503だったため、同じURLで再取得し19時20分に一致した。初回の応答は `initialFailures` に残した。時刻は日本時間。
+- Chrome 通常入口で390×844と844×390の開始ボタン、背景、横持ちを求める幕が出ないことを確認。一時データの第一島で375×667から667×375へ持ち替え、黄色を選んだ時の案内を確認。390×844に戻し、赤い風船で星20→21。中断画面の色の遊び１回などの内容は再び横へ戻しても一致。
+- アプリ内ブラウザーの通常入口で「おうちの方へ」→「いまの子の活動記録を見る」→「数で遊ぶ８つのヒント」を開いた。375×667、667×375、320×568で７分野と８例を表示。開閉状態が残り、各分野の横はみ出しなし。保護者設定の変更はしていない。
+- 中断の確認後、19時22分にChromeへの接続で `native pipe closed before response`。元の接続先が一覧から消えた。19時23分以降の再接続で同じ検証用タブのURL・タイトルと内容を再読し、画面サイズを戻した。原因と長時間の接続安定性は未確認。
+
+公開後の追記は作業ブランチ上の `PROJECT.md`、この文書、配信照合結果の３件。配信ファイルは変更しない。以前からある指示文書や未追跡の作業資料、監査用ファイルは対象外。再確認は `git status -sb` で手元の差分を確認後、`node tools/verify-pages.mjs c6a6c02e9022e71183d63896a121480f8dc95ac0` を使う。次に実機で試す場合は、回転ロックを外し、切り欠きのある端末での運搬中の持ち替えとホーム画面からの更新・再開を優先する。

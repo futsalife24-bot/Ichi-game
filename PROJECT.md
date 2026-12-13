@@ -1,6 +1,8 @@
-# 現在地　縦横の自動切り替えを実装、公開準備中（2026-12-13）
+# 現在地　８島の縦横対応、操作と難易度の改善を公開済み（2026-12-13）
 
-[作業ブランチ](https://github.com/futsalife24-bot/Ichi-game/tree/codex/island-ui-lightweight-polish) の開始版 `8606045`。本人の「次タスクまでやって。公開まで進めて」に基づき、操作・難易度の改善と縦横対応をまとめて公開する。今回の縦横対応は本人選択の自己検証と既定の公開チェックを実施し、別チャットへの送信はしない。変更、検証手順と範囲は[縦横どちらでも遊べる画面](docs/screen-orientation.md)。以下は過去の各時点の記録。
+[キラキラ アイランド](https://futsalife24-bot.github.io/Ichi-game/) は、端末を持ち替えると縦横に合わせて画面と操作位置が切り替わる。[操作改善](docs/island-ui-polish.md)と[遊びごとの難易度・手助け](docs/learning-growth.md)も同時に公開。本人の公開依頼に基づき、[変更申請 #45](https://github.com/futsalife24-bot/Ichi-game/pull/45) で [main の c6a6c02](https://github.com/futsalife24-bot/Ichi-game/commit/c6a6c02e9022e71183d63896a121480f8dc95ac0) へ反映した。
+
+自動テスト476件、８島と島選択の328画面、作業版・変更申請・公開版の検査、GitHub Pages の配信が完了。[配信975件の照合](docs/screen-orientation-release-check.json)は再取得した音声１件を含め全件一致。公開版で第一島の正解・星加算・中断と保護者の案内を確認。今回は本人指定の自己検証と既定の公開チェックを実施。実機とお子さんの試遊は未確認。[手順・公開記録と検証範囲](docs/screen-orientation.md)を参照。以下は各時点の記録。
 
 # 分野別の難易度調整と手助けを実装、再監査合格、未公開（2026-12-13）
 
