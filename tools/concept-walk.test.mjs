@@ -10,6 +10,7 @@ import { LearningIsland, loadLearningIslandKit } from '../src/learning-islands.j
 import { CONCEPT_LAYOUTS } from '../src/concept-island-layout.js';
 import { conceptLandDistance, conceptWalkHeight, FOREST_CREEK_BRIDGE, FOREST_SCHOOL_PATH } from '../src/concept-terrain.js';
 import { conceptRoute } from '../src/concept-route.js';
+import { LearningInvitationWorld } from '../src/learning-invitation-world.js';
 
 const drawing=new Proxy({}, {get:(_target,key)=>key==='measureText'?()=>({width:100}):key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true});
 const oldDocument=globalThis.document,oldFetch=globalThis.fetch;
@@ -44,6 +45,47 @@ const kitFor=number=>{
   const assets=JSON.parse(readFileSync(new URL(`../assets/islands/concept-${number}.json`,import.meta.url),'utf8')).assets;
   return {assets:Object.fromEntries(Object.entries(assets).map(([id,asset])=>[id,{meshes:[],size:asset.size}]))};
 };
+
+test('八島の到着地点と第二島の奥から、おさそいの住民まで歩き、会話の距離で止まる', async () => {
+  const quiet = { getMove: () => ({x:0,y:0}), consumeJump: () => false };
+  for (let number = 1; number <= 8; number++) {
+    const scene = new THREE.Scene(), player = new Player(scene), root = new THREE.Group();
+    scene.add(root);
+    const area = number < 3 ? new World(scene,{island:number}) : number === 3 ? new Forest(scene)
+      : new LearningIsland(root,number,await loadLearningIslandKit(number));
+    if (number <= 3) area.installConcept(kitFor(number));
+    if (area.group) area.group.visible = true;
+    const world = new LearningInvitationWorld({scene});
+    const {position} = world.show(number, area);
+    const origins = [area.layout?.spawn ?? CONCEPT_LAYOUTS[number].spawn];
+    if (number === 2) {
+      // もりの おく、がっこう、はしの むこう、てすりの かど、きの きわ ふたつ。
+      origins.push([0,-23], [15,-2], [FOREST_CREEK_BRIDGE.a[0]-1, FOREST_CREEK_BRIDGE.a[1]],
+        [-16,-12], [11.985,-27.023,.05], [-7.44,25.128,.05]);
+    }
+    for (const [localX,z,dt = 1/30] of origins) {
+      const x = localX + (number === 3 ? FOREST_ORIGIN.x : 0);
+      const origin = `第${number}島（${x}, ${z}）`;
+      player.teleport(x,area.groundAt(x,z),z,0);
+      assert.equal(world.startWalk(player), true, origin);
+      assert.equal(player.pos.x,x);
+      assert.equal(player.pos.z,z);
+      let arrived = false;
+      for (let frame = 0; frame < 900 && world.walk; frame++) {
+        const before = player.pos.clone();
+        if (world.advanceWalk(dt)) { arrived = true; break; }
+        player.update(dt,quiet,area,{boing() {}});
+        if (area.schoolDoor) assert.ok(Math.hypot(player.pos.x-area.schoolDoor.x,player.pos.z-area.schoolDoor.z)>=1,origin+' 途中で学校に入らない');
+        assert.ok(Math.hypot(player.pos.x-before.x,player.pos.z-before.z)<.5, origin+' 途中で飛ばない');
+      }
+      assert.ok(arrived, `${origin}からの歩行が途中で停止 ${player.pos.x}, ${player.pos.z}`);
+      assert.ok(world.nearResident(player.pos));
+      assert.ok(player.pos.distanceTo(position) > 1, origin+' 住民に重ならない');
+      assert.equal(player.target,null);
+    }
+    world.dispose();
+  }
+});
 
 test('第一島から桜の手前まで、主人公が主路を歩ける',()=>{
   const scene=new THREE.Scene(),area=new World(scene,{island:1});area.installConcept(kitFor(1));

@@ -241,15 +241,10 @@ $('btnLearning').onclick = () => openIslandActivity(false);
 $('btnTown').onclick = () => place === 'town' ? visitForest() : visitTown();
 document.getElementById('islandActions').insertAdjacentHTML('beforeend','<button id="btnIslandHelp" aria-label="しまの おてつだい">🧺<span>おてつだい</span></button>');
 document.getElementById('islandActions').insertAdjacentHTML('beforeend','<button id="btnResidentTalk" class="hidden" aria-label="じゅうみんと はなす">🐤<span>はなす</span></button>');
-function talkToResident() {
-  if (!invitation.talk(Boolean(invitationWorld.nearResident(player.pos)))) return;
-  input.reset(); player.setTarget(null); voice.stop(); refreshActivityInput();
-}
-$('btnResidentTalk').onclick = talkToResident;
 $('islandActions').append($('helpReturn'), $('helpQuiz'));
-invitation.bubble.onclick = talkToResident;
 $('btnIslandHelp').onclick = () => openIslandActivity(true);
 function openIslandActivity(helpOnly) {
+  invitationWorld.stopWalk();
   const spot=env().layout?.spots?.find(spot=>spot.help===helpOnly);
   if (spot && Math.hypot(player.pos.x-spot.x,player.pos.z-spot.z)>2.2) {
     effects.showGuide(()=>new THREE.Vector3(spot.x,env().groundAt(spot.x,spot.z),spot.z));
@@ -340,15 +335,50 @@ let invitationEnv = null;
 let invitationNumber = 0;
 let invitationDialogKnown = false;
 const invitationHead = new THREE.Vector3();
+const heroSpot = new THREE.Vector3();
 const unsafeEdges = [];
 let previousBubble = null;
+$('btnResidentTalk').onclick = talkToResident;
+invitation.bubble.onclick = talkToResident;
+function talkToResident() {
+  if (!canExplore() || !invitation.visible || !invitationReady() || invitationWorld.current?.env !== env()) return;
+  if (invitationWorld.nearResident(player.pos)) {
+    if (!invitation.talk(true)) return;
+    invitationWorld.stopWalk();
+    input.reset(); player.setTarget(null); voice.stop(); refreshActivityInput();
+    return;
+  }
+  if (invitationWorld.walk) return;
+  if (!invitationWorld.startWalk(player)) {
+    player.setTarget(null);
+    ui.subtitle('すこし うごいて、もういちど おしてね', 3000);
+    return;
+  }
+  effects.hideGuide();
+  invitation.stopOwnVoice();
+  audio.tap();
+}
+function tapResident(x, y) {
+  if (!invitation.visible || !invitationWorld.resident) return false;
+  const point = invitationHead.copy(invitationWorld.resident.position);
+  point.y += .8;
+  point.project(camera);
+  if (Math.abs(point.z) > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1) return false;
+  const distance = p => Math.hypot(x - (p.x + 1) * window.innerWidth / 2, y - (1 - p.y) * window.innerHeight / 2);
+  const d = distance(point);
+  if (d > Math.max(26, window.innerHeight * .045)) return false;
+  heroSpot.copy(player.pos).setY(player.pos.y + .9).project(camera);
+  if (distance(heroSpot) < d) return false;
+  talkToResident();
+  return true;
+}
 function positionInvitationBubble(now) {
   if (!invitation.visible || !invitationWorld.resident || invitation.dialogOpen || landmark?.active) {
     previousBubble=null;
     return;
   }
   const point = invitationHead.copy(invitationWorld.resident.position);
-  point.y += 1.35;
+  point.y += 1.65;
   camera.updateMatrixWorld();
   point.project(camera);
   const width = window.innerWidth, height = window.innerHeight;
@@ -361,6 +391,11 @@ function positionInvitationBubble(now) {
     .map(id => document.getElementById(id))
     .filter(element => element && (element.id !== 'subtitle' || element.classList.contains('show')) && !element.hidden && !element.classList.contains('hidden') && element.getClientRects().length)
     .map(element => element.getBoundingClientRect());
+  // しゅじんこうの かおも かくさない。
+  heroSpot.copy(player.pos).setY(player.pos.y + 1).project(camera);
+  const x = (heroSpot.x + 1) * width / 2, y = (1 - heroSpot.y) * height / 2;
+  const r = Math.max(17, height * .035);
+  obstacles.push({left:x-r, right:x+r, top:y-r*1.5, bottom:y+r});
   invitation.positionBubble(anchor, { width, height }, obstacles.concat(unsafeEdges));
 }
 function syncInvitationDialog() {
@@ -376,6 +411,10 @@ function pauseInvitation() {
   invitationEnv = null; invitationNumber = 0;
   $('btnResidentTalk').classList.add('hidden');
 }
+function invitationReady() {
+  const finding = place === 'island' && quests.state && quests.state !== 'idle';
+  return !finding && !landmark?.active && !help.focused && !help.modal && !adventure.focused && !adventure.modal && !harborBusy() && !learning.opened && !ui.panelOpen;
+}
 function updateInvitation(dt, now) {
   const outdoor = ['island', 'second', 'town', 'forest'].includes(place) || place.startsWith('learning-');
   const visual = mode === 'play' && outdoor && !saveBlocked && !islandLoading && !forestLoading && !transitioning && !playTimer.paused && !homePaused && !document.hidden && !developerMenuOpen();
@@ -389,14 +428,25 @@ function updateInvitation(dt, now) {
   const near = invitationWorld.update(dt, now / 1000, player.pos);
   invitation.residentName = invitationWorld.resident?.name;
   invitation.residentIcon = invitationWorld.resident?.icon;
-  const finding = place === 'island' && quests.state && quests.state !== 'idle';
-  const ready = !finding && !landmark?.active && !help.focused && !help.modal && !adventure.focused && !adventure.modal && !harborBusy() && !learning.opened && !ui.panelOpen;
+  const ready = invitationReady();
   if (!ready) invitation.stopOwnVoice();
-  invitation.update({ island: number, ready, canShow: ready, canSpeak: ready && !invitation.dialogOpen && !landmark?.active && !voice.busy, nearResident: Boolean(near), now });
+  if (invitationWorld.walk) {
+    const move = input.getMove();
+    if (!ready || invitation.dialogOpen || move.x || move.y) invitationWorld.stopWalk();
+  }
+  const walking = Boolean(invitationWorld.walk);
+  invitation.update({ island: number, ready, canShow: ready, canSpeak: ready && !walking && !invitation.dialogOpen && !voice.busy, nearResident: Boolean(near), walking, now });
   if (saveBlocked) { pauseInvitation(); return; }
+  if (!invitation.visible) invitationWorld.stopWalk();
+  else if (invitationWorld.advanceWalk(dt)) talkToResident();
   const button = $('btnResidentTalk');
-  button.classList.toggle('hidden', !near || !invitation.visible || invitation.dialogOpen || Boolean(landmark?.active));
-  if (near && button.firstChild.textContent !== near.icon) button.firstChild.textContent = near.icon;
+  button.classList.toggle('hidden', !invitation.visible || invitation.dialogOpen);
+  if (invitation.visible && button.getAttribute('aria-label') !== invitation.talkLabel) {
+    button.setAttribute('aria-label', invitation.talkLabel);
+    button.firstChild.textContent = walking ? '👣' : invitation.residentIcon;
+    button.querySelector('span').textContent = walking ? 'いくよ' : 'はなす';
+    button.dataset.walking = String(walking);
+  }
   positionInvitationBubble(now);
 }
 function endAllFishing() { life.endFishing(); secondArea?.life.endFishing(); townArea?.life.endFishing(); harborPlay.cancel(); }
@@ -840,6 +890,8 @@ input.onTap = (x, y) => {
   if (mode !== 'play') return false;
   if (islandLoading || learning.modal || invitation.dialogOpen || Boolean(landmark?.active) || ui.panelOpen || transitioning || saveBlocked) return false;
   if (learning.worldActive) { setRay(x,y); return learning.worldPresenter.tap(raycaster); }
+  if (tapResident(x, y)) return true;
+  invitationWorld.stopWalk();
   if (place.startsWith('learning-')) {setRay(x,y);const spot=env().tap(raycaster);if(spot){
     if(Math.hypot(player.pos.x-spot.x,player.pos.z-spot.z)>2.2)player.setTarget(new THREE.Vector3(spot.x,env().groundAt(spot.x,spot.z),spot.z));
     else openIslandActivity(spot.help);

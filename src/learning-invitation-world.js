@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeAnimal } from './characters.js';
+import { conceptRoute, conceptRoutePointValid } from './concept-route.js';
 import { INVITATION_CHOICES } from './learning-invitation-state.js';
 
 // おさそいの すみかと、あとで みに いける ちいさな せいか。
@@ -101,6 +102,36 @@ function makeResult(id, owned) {
   return root;
 }
 
+// もりの きや たてもの、とびらを よけて、じゅうみんの そばまで あるく。
+function residentRoute({ env, number }, from, to) {
+  if (env.route) return env.route(from, to);
+  const scenery = env.scenery ?? env.conceptScenery;
+  // まがりかどで からだが すこし まえへ でても、はしの てすりに かからない よはく。
+  const solids = [...new Set([...(scenery?.solids ?? []), ...(env.colliders ?? [])])]
+    .map(b => b.r ? b : { ...b, width: b.width + .4, depth: b.depth + .4 });
+  for (const door of [env.schoolDoor, env.roomDoor]) {
+    if (door) solids.push({ x: door.x, z: door.z, r: .8 });
+  }
+  const clear = p => conceptRoutePointValid(p, solids, null, number);
+  // きに くっついている ときは、すこし はなれる いっぽから はじめる。
+  const beside = (center, radius, towards) => Array.from({ length: 12 }, (_, i) => ({
+    x: center.x + Math.cos(i * Math.PI / 6) * radius,
+    z: center.z + Math.sin(i * Math.PI / 6) * radius,
+  })).filter(clear).sort((a, b) => distance(a, towards) - distance(b, towards));
+  const starts = clear(from) ? [from] : beside(from, .65, to);
+  const goals = clear(to) ? [to] : beside(to, 1.7, from);
+  for (const start of starts) for (const goal of goals) {
+    const route = conceptRoute(start, goal, solids, null, number);
+    if (!route.length) continue;
+    if (start !== from) route.unshift(start);
+    return route.map(p => new THREE.Vector3(p.x, env.groundAt(p.x, p.z), p.z));
+  }
+  return [];
+}
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const STEP_REACHED = .42;
+
 export class LearningInvitationWorld {
   constructor({ scene, save }) {
     if (!scene) throw new TypeError('しまの ばしょが ありません');
@@ -112,6 +143,7 @@ export class LearningInvitationWorld {
   progress() { return typeof this.save === 'function' ? this.save()?.islandActivities : this.save?.islandActivities; }
 
   show(number, env, save) {
+    this.stopWalk();
     if (save !== undefined) this.save = save;
     for (const entry of this.entries.values()) entry.root.visible = false;
     this.current = null; this.resident = null;
@@ -121,7 +153,8 @@ export class LearningInvitationWorld {
     if (!entry) {
       const root = new THREE.Group(); root.name = `だい${number}の しまの おさそい`;
       const place = PLACES[number], animal = makeAnimal(place.animal);
-      animal.root.scale.setScalar(.88); animal.root.rotation.y = Math.PI;
+      animal.root.scale.setScalar(number === 2 ? 1.08 : .88);
+      animal.root.rotation.y = place.resident[0] > 0 ? -.3 : .3;
       root.add(animal.root);
       const display = new THREE.Group(); root.add(display);
       entry = { number, root, animal, display, env, key: '', owned: [] };
@@ -183,10 +216,51 @@ export class LearningInvitationWorld {
     if (!this.current?.root.visible || !playerPosition || !this.resident) return null;
     for (let object = this.current.root.parent; object; object = object.parent) if (!object.visible) return null;
     const { position } = this.resident;
-    return Math.hypot(playerPosition.x - position.x, playerPosition.z - position.z) <= 2.5 ? this.resident : null;
+    return distance(playerPosition, position) <= 2.5 ? this.resident : null;
+  }
+
+  startWalk(player) {
+    if (this.walk) return true;
+    if (!this.resident || !this.current) return false;
+    const steps = residentRoute(this.current, player.pos, this.resident.position);
+    if (!steps.length) return false;
+    this.walk = { player, steps };
+    this.nextStep();
+    return true;
+  }
+
+  nextStep() {
+    const walk = this.walk;
+    // まがった さきの めじるしにも もう ついていたら、その つぎを めざす。
+    while (walk.steps.length > 1 && distance(walk.steps[0], walk.player.pos) < STEP_REACHED) walk.steps.shift();
+    walk.player.setTarget(walk.steps.shift());
+    walk.target = walk.player.target;
+    walk.closest = Infinity;
+    walk.stuck = 0;
+  }
+
+  stopWalk() {
+    if (!this.walk) return;
+    // こどもが あたらしく えらんだ いきさきは けさない。
+    if (this.walk.player.target === this.walk.target) this.walk.player.setTarget(null);
+    this.walk = null;
+  }
+
+  advanceWalk(dt) {
+    const walk = this.walk;
+    if (!walk) return false;
+    const { player, target } = walk;
+    if (!target || player.target !== target) { this.stopWalk(); return false; }
+    if (this.nearResident(player.pos)) { this.stopWalk(); return true; }
+    const remaining = distance(player.pos, target);
+    if (remaining < STEP_REACHED && walk.steps.length) this.nextStep();
+    else if (remaining < walk.closest - .04) { walk.closest = remaining; walk.stuck = 0; }
+    else if ((walk.stuck += dt) > .9) this.stopWalk();
+    return false;
   }
 
   dispose() {
+    this.stopWalk();
     for (const entry of this.entries.values()) {
       disposeOwned(entry.owned);
       entry.root.removeFromParent();

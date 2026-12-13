@@ -27,6 +27,8 @@ class FakeElement {
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
   setAttribute(key, value) { this[key] = value; }
+  getAttribute(key) { return this[key] ?? null; }
+  querySelector(tag) { return this.children.find(child => child.tagName === tag); }
   get firstChild() { return this.children[0] ?? this; }
   getBoundingClientRect() { return this.rect ?? { left: 0, top: 0, width: 230, height: 64, right: 230, bottom: 64 }; }
   getClientRects() { return this.rect ? [this.rect] : []; }
@@ -37,10 +39,14 @@ function browser(run) {
   const elements = new Map();
   const document = {
     body: new FakeElement('body'), head: new FakeElement('head'),
-    createElement: tag => new FakeElement(tag), querySelector: () => null,
+    createElement: tag => {
+      const element = new FakeElement(tag);
+      element.style.setProperty = (name, value) => { element.style[name] = value; };
+      return element;
+    }, querySelector: () => null,
     getElementById: id => elements.get(id) ?? null, addEventListener() {},
   };
-  const button = new FakeElement('button'); button.children = [{ textContent: '🐤' }]; elements.set('btnResidentTalk', button);
+  const button = new FakeElement('button'); button.children = [{ textContent: '🐤' }, new FakeElement('span')]; elements.set('btnResidentTalk', button);
   globalThis.document = document; globalThis.window = { innerWidth: 1280, innerHeight: 720, speechSynthesis: { cancel() {}, getVoices: () => [] } };
   try { run({ document, elements, button }); } finally { globalThis.document = oldDocument; globalThis.window = oldWindow; }
 }
@@ -55,9 +61,9 @@ function setup({ failOn = Infinity, initialSave, languageFirst = false } = {}) {
   const failedWrites = new Set(Array.isArray(failOn) ? failOn : [failOn]);
   const persist = () => { writes++; if (failedWrites.has(writes) || blocked) return false; saved = structuredClone(save); return true; };
   const questStarts = [];
-  const player = { pos: new THREE.Vector3(), setTarget() {} };
+  const player = { pos: new THREE.Vector3(), setTarget(v) { this.target = v?.clone() ?? null; } };
   const voice = { token: 0, say() { this.token++; }, stop() { stopped++; this.token++; }, busy: false };
-  const input = { enabled: true, reset() {} };
+  const input = { enabled: true, reset() {}, getMove: () => ({x:0,y:0}) };
   const ui = { panelOpen: false };
   const help = { focused: false, modal: false, stop() {}, start() {} };
   const adventure = { focused: false, modal: false };
@@ -65,7 +71,8 @@ function setup({ failOn = Infinity, initialSave, languageFirst = false } = {}) {
   const element = id => globalThis.document.getElementById(id);
   const context = {
     IslandLearning, LearningInvitation, LearningInvitationWorld, THREE, scene, camera, window: globalThis.window, save,
-    persist, voice, audio: {}, ui, input, player,
+    persist, voice, audio: { tap() {} }, effects: { hideGuide() {} }, ui, input, player,
+    canExplore: () => !context.invitation.dialogOpen && !context.playTimer.paused,
     quests: { stop() {}, startInvitation(id) { questStarts.push(id); return questStartAllowed && persist(); } }, help, adventure, harborErrands,
     learningAreas: new Map(), endAllFishing() {}, refreshActivityInput() { refreshes++; input.enabled = !context.invitation?.dialogOpen && !context.learning?.opened; },
     islandNumber: () => 1, developerMenuOpen: () => false, harborBusy: () => false,
@@ -262,7 +269,76 @@ test('第二島の活動完了後に招待保存だけ失敗しても、再入�
   context.invitationWorld.dispose();resumed.context.invitationWorld.dispose();
 }));
 
-test('住民の頭上を優先し、操作部と重なると安全な上側へ移す', () => {
+function secondShore() {
+  const s = setup(), c = s.context;
+  c.islandNumber = () => 2;
+  c.place = 'second';
+  s.area.groundAt = (x,z) => conceptWalkHeight(2,x,z);
+  s.player.pos.set(0,s.area.groundAt(0,5),5);
+  c.invitation.beginSession();
+  c.updateInvitation(.016,1000);
+  return s;
+}
+
+test('遠い羊のふきだしも手元のボタンも、押してから到着したときだけ会話を開く', () => browser(({button}) => {
+  for (const way of ['ふきだし','手元','羊']) {
+    const s = secondShore(), c = s.context, invitation = c.invitation, writes = s.writes;
+    assert.equal(invitation.nearResident,false);
+    assert.equal(button.classList.contains('hidden'),false);
+    assert.match(button.getAttribute('aria-label'),/ひつじさん.*はなす/);
+    assert.ok(!invitation.bubble.disabled);
+    if (way === '羊') {
+      const point = c.invitationWorld.resident.position.clone();
+      point.y += .8; point.project(c.camera);
+      assert.equal(c.tapResident(0,0),false);
+      assert.equal(c.tapResident((1+point.x)*640,(1-point.y)*360),true);
+    } else (way === '手元' ? button : invitation.bubble).onclick();
+    const target = s.player.target;
+    assert.ok(target, way);
+    button.onclick();
+    assert.equal(s.player.target,target);
+    c.updateInvitation(.016,1020);
+    assert.equal(invitation.dialogOpen,false);
+    assert.match(invitation.bubble.textContent,/いくよ/);
+    s.player.pos.copy(target).add(new THREE.Vector3(-2,0,0));
+    c.updateInvitation(.016,1100);
+    assert.equal(s.player.target,null);
+    assert.equal(invitation.dialogOpen,true);
+    assert.equal(invitation.state.phase,'awaiting');
+    assert.equal(s.writes,writes);
+    assert.equal(button.classList.contains('hidden'),true);
+    assert.equal(invitation.respond('walk'),true);
+    c.updateInvitation(.016,1150);
+    assert.equal(invitation.visible,false);
+    assert.equal(s.input.enabled,true);
+    c.invitationWorld.dispose();
+  }
+}));
+
+test('行き先変更、スティック、別画面、中断の後に羊が勝手に話し始めない', () => browser(({button}) => {
+  for (const action of ['行き先変更','スティック','別画面','中断']) {
+    const s = secondShore(), c = s.context;
+    button.onclick();
+    assert.ok(s.player.target);
+    const next = new THREE.Vector3(1,0,-5);
+    if (action === '行き先変更') s.player.setTarget(next);
+    if (action === 'スティック') s.input.getMove = () => ({x:-1,y:0});
+    if (action === '別画面') c.ui.panelOpen = true;
+    if (action === '中断') c.playTimer.paused = true;
+    c.updateInvitation(.016,1100);
+    assert.deepEqual(s.player.target,action === '行き先変更' ? next : null);
+    c.ui.panelOpen = false; c.playTimer.paused = false;
+    s.player.pos.set(5,1,9);
+    c.updateInvitation(.016,1200);
+    assert.equal(c.invitation.dialogOpen,false);
+    assert.equal(c.invitation.nearResident,true);
+    button.onclick();
+    assert.equal(c.invitation.dialogOpen,true);
+    c.invitationWorld.dispose();
+  }
+}));
+
+test('ふきだしの先は住民の頭を指し、画面外や操作部に重なる場合は手元のボタンに任せる', () => {
   const viewport = { width: 390, height: 640 }, size = { width: 230, height: 64 };
   const obstacles = [
     { left: 8, top: 480, right: 160, bottom: 632 },
@@ -274,39 +350,47 @@ test('住民の頭上を優先し、操作部と重なると安全な上側へ�
   ];
   const clear = box => obstacles.every(other => box.left + box.width + 6 <= other.left || box.left >= other.right + 6 || box.top + box.height + 6 <= other.top || box.top >= other.bottom + 6);
   const nearControls = invitationBubblePosition({ x: 75, y: 515, visible: true }, size, viewport, obstacles);
-  assert.equal(clear(nearControls), true);
-  assert.ok(nearControls.top >= 0 && nearControls.top + nearControls.height <= viewport.height);
+  assert.equal(nearControls, null);
   const offscreen = invitationBubblePosition({ x: -20, y: 300, visible: false }, size, viewport, obstacles);
-  assert.equal(offscreen.guide, true);
-  assert.equal(clear(offscreen), true);
+  assert.equal(offscreen, null);
   const aboveResident = invitationBubblePosition({ x: 190, y: 350, visible: true }, size, viewport, obstacles);
-  assert.equal(aboveResident.guide, false);
+  assert.equal(aboveResident.left + aboveResident.tip, 190);
+  assert.equal(clear(aboveResident), true);
   assert.ok(aboveResident.top + aboveResident.height < 350);
+  const shifted = invitationBubblePosition({x:145,y:350,visible:true}, {width:108,height:48}, viewport,
+    [{left:50,right:108,top:280,bottom:355}]);
+  assert.ok(shifted.left >= 114);
+  assert.equal(shifted.left + shifted.tip, 145);
   assert.equal(invitationBubblePosition(null,size,viewport,[{left:0,top:0,right:390,bottom:640}]),null);
 });
 
 test('主画面は住民の投影位置へふきだしを置き、別画面の音声を止めない', () => browser(({ elements }) => {
   const s = setup(), { context, player, voice } = s;
   const [x, z] = INVITATION_WORLD_PLACES[1].resident;
-  player.pos.set(x, s.area.groundAt(x, z), z);
+  player.pos.set(x - 1.7, s.area.groundAt(x - 1.7, z + 1.7), z + 1.7);
   context.invitation.beginSession(); context.updateInvitation(.016, 1000);
   const bubble = context.invitation.bubble;
-  assert.equal(bubble.dataset.guide, 'false');
+  assert.equal(bubble.style.visibility, '');
   assert.equal(bubble.style.left.endsWith('px'), true);
-  assert.equal(bubble.textContent, '🐤 あそぼう');
+  assert.match(bubble.textContent, /はなす/);
   assert.match(bubble['aria-label'], /ひよこさん/);
+  player.pos.set(x, s.area.groundAt(x, z), z);
+  context.updateInvitation(.016, 1250);
+  assert.equal(bubble.style.visibility, 'hidden');
+  player.pos.set(x - 1.7, s.area.groundAt(x - 1.7, z + 1.7), z + 1.7);
   const joystick = new FakeElement('div');
   joystick.rect = { left: 0, top: 0, right: 1280, bottom: 460, width: 1280, height: 460 };
   elements.set('joyZone', joystick);
-  context.updateInvitation(.016, 1250);
-  assert.ok(Number.parseFloat(bubble.style.top) >= 466);
+  context.updateInvitation(.016, 1500);
+  assert.equal(bubble.style.visibility, 'hidden');
   context.camera.lookAt(-30, 1, -30);
-  context.updateInvitation(.016, 1251);
-  assert.equal(bubble.dataset.guide, 'true');
+  context.updateInvitation(.016, 1501);
+  assert.equal(bubble.style.visibility, 'hidden');
+  assert.equal(context.$('btnResidentTalk').classList.contains('hidden'), false);
   elements.delete('joyZone');
   const previousStops = s.stopped;
   voice.say('ずかん'); context.ui.panelOpen = true;
-  context.updateInvitation(.016, 1252);
+  context.updateInvitation(.016, 1502);
   assert.equal(s.stopped, previousStops);
   context.ui.panelOpen = false; context.updateInvitation(.016, 40000);
   const callStops = s.stopped;
