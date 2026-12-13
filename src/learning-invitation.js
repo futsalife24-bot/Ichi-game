@@ -5,36 +5,21 @@ const REPEAT_MS = [30000,45000,60000,90000];
 const CARD_HEADINGS = Object.freeze({ awaiting:INVITATION_CALL_LINE, choice:'どちらで あそぶ？', playing:'つづきから あそぼう！' });
 
 export function invitationBubblePosition(anchor, size, viewport, obstacles = []) {
-  const gap = 12, edge = 10;
-  const width = Math.min(size.width, viewport.width - edge * 2);
-  const height = Math.min(size.height, viewport.height - edge * 2);
-  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  const safe = (left, top) => {
-    const box = { left: clamp(left, edge, viewport.width - width - edge), top: clamp(top, edge, viewport.height - height - edge), width, height };
-    const clear = obstacles.every(other => box.left + box.width + 6 <= other.left || box.left >= other.right + 6 || box.top + box.height + 6 <= other.top || box.top >= other.bottom + 6);
-    return clear ? box : null;
-  };
-  if (anchor?.visible) {
-    const choices = [
-      [anchor.x - width / 2, anchor.y - height - gap],
-      [anchor.x + gap, anchor.y - height / 2],
-      [anchor.x - width - gap, anchor.y - height / 2],
-      [anchor.x - width / 2, anchor.y + gap],
-    ];
-    for (const [left, top] of choices) {
-      const box = safe(left, top);
-      if (box) return { ...box, guide: false };
-    }
-  }
-  const columns = [viewport.width / 2, viewport.width * .36, viewport.width * .64, viewport.width * .24, viewport.width * .76];
-  for (let top = edge; top <= viewport.height - height - edge; top += Math.max(12, height / 2)) {
-    for (const x of columns) {
-      const box = safe(x - width / 2, top);
-      if (box) return { ...box, guide: true };
-    }
-  }
-  // おけない ときも「はなす」は のこし、ほかの ボタンを ふさがない。
-  return null;
+  if (!anchor?.visible) return null;
+  const { width, height } = size;
+  const top = anchor.y - height - 14;
+  if (top < 10 || anchor.y > viewport.height) return null;
+  // しっぽが あたまを させる はんいで よこへ ずらす。むりな ときは てもとの ボタンだけ。
+  const leftMin = Math.max(10, anchor.x - width + 20);
+  const leftMax = Math.min(viewport.width - width - 10, anchor.x - 20);
+  if (leftMin > leftMax) return null;
+  const center = anchor.x - width / 2;
+  const blocks = obstacles.filter(o => top < o.bottom + 6 && anchor.y > o.top - 6);
+  const positions = [center, ...blocks.flatMap(o => [o.right + 6, o.left - width - 6])]
+    .map(x => Math.max(leftMin, Math.min(leftMax, x)))
+    .sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
+  const left = positions.find(x => blocks.every(o => x + width + 6 <= o.left || x >= o.right + 6));
+  return left == null ? null : { left, top, width, height, tip: anchor.x - left };
 }
 
 export class LearningInvitation {
@@ -91,8 +76,9 @@ export class LearningInvitation {
     this.render();
   }
 
-  update({ island, ready, canShow, canSpeak, nearResident, now }) {
+  update({ island, ready, canShow, canSpeak, nearResident, walking = false, now }) {
     this.nearResident=Boolean(nearResident);
+    this.walking=walking;
     if (!this.active) return this.render(false);
     if (!this.offered && ready && isInvitationIsland(island)) {
       const saved=this.state;
@@ -220,7 +206,7 @@ export class LearningInvitation {
     if (!place) return null;
     this.bubble.style.left=`${place.left}px`;
     this.bubble.style.top=`${place.top}px`;
-    this.bubble.dataset.guide=place.guide?'true':'false';
+    this.bubble.style.setProperty('--tip', `${place.tip}px`);
     return place;
   }
 
@@ -228,21 +214,26 @@ export class LearningInvitation {
     const state=this.state;
     this.visible=Boolean(this.active && visible && state?.phase!=='done');
     if (!this.root) return;
-    const key=JSON.stringify([this.active,this.visible,this.dialogOpen,this.nearResident,this.residentName,this.residentIcon,state?.phase,state?.selected,state?.options,this.save.islandActivities?.current?.id,this.save.islandActivities?.current?.done]);
+    const key=JSON.stringify([this.active,this.visible,this.dialogOpen,this.nearResident,this.walking,this.residentName,this.residentIcon,state?.phase,state?.selected,state?.options,this.save.islandActivities?.current?.id,this.save.islandActivities?.current?.done]);
     if (key===this.renderKey) return;
     this.renderKey=key;
     this.root.hidden=!this.visible || !state;
     if (this.root.hidden) return;
     this.bubble.hidden=this.dialogOpen;
-    const caller=this.residentName?`${this.residentIcon ?? '🌼'} ${this.residentName}：`:'';
-    const label=this.nearResident ? (state.phase==='awaiting'?'あそぼう':'つづき') : 'こっちだよ';
-    this.bubble.textContent=`${this.residentIcon ?? '🌼'} ${label}`;
-    this.bubble.setAttribute('aria-label',caller+(state.phase==='awaiting'?INVITATION_CALL_LINE:'あそびの つづきが あるよ。'));
-    this.bubble.disabled=!this.nearResident;
-    this.bubble.title=this.nearResident?'はなしかける':'じゅうみんの ちかくで はなしかけてね';
+    const name=this.residentName ?? 'じゅうみん';
+    this.talkLabel=this.walking ? `${name}の ところへ あるいているよ`
+      : this.nearResident ? `${name}と はなす` : `${name}の ところへ あるいて はなす`;
+    this.bubble.textContent=this.walking ? 'いくよ' : 'はなす';
+    this.bubble.setAttribute('aria-label',this.talkLabel);
+    this.bubble.dataset.walking=String(this.walking);
     this.card.hidden=!this.dialogOpen;
     if (!this.dialogOpen) return;
     this.card.replaceChildren();
+    this.card.dataset.phase=state.phase;
+    if (this.residentName && state.phase==='awaiting') {
+      const who=document.createElement('div');who.className='invitation-speaker';
+      who.textContent=`${this.residentIcon} ${this.residentName}`;this.card.append(who);
+    }
     const p=document.createElement('p');p.textContent=CARD_HEADINGS[state.phase];this.card.append(p);
     const button=(label,click,parent=this.card)=>{const item=document.createElement('button');item.type='button';item.textContent=label;item.onclick=click;parent.append(item);};
     if (state.phase==='awaiting') {

@@ -60,7 +60,11 @@ body #islandActions button {
   box-shadow: var(--control-shadow); font-size: 23px; gap: 8px;
 }
 body #islandActions button span { font-size: 15px; }
-body #btnResidentTalk { background: #fff0b8; border-color: #d7ac43; color: #624a20; }
+body #islandActions #btnResidentTalk {
+  background: #ffdf78; border: 2px solid white; color: #533610;
+  box-shadow: 0 3px 0 #a26924, 0 5px 10px #46300844;
+}
+body #islandActions #btnResidentTalk[data-walking="true"] { background: #d8fac4; color: #225230; }
 body #sideBtns { right: calc(16px + var(--safe-r)); top: calc(var(--rail-top) + var(--safe-t)); bottom: auto; gap: var(--rail-gap); }
 #btnBag, body[data-island="1"] :is(#btnCloset,#btnZukan) { display:none; }
 body[data-island="1"] #btnBag { display:flex; }
@@ -107,7 +111,7 @@ body #subtitle, body.developer-mode #subtitle, body #subtitle.above-island-actio
 }
 body #hud:has(#questCard:not(.hidden)) #subtitle { top: calc(112px + var(--safe-t)); }
 body #subName { font-size: 13px; top: -14px; padding: 3px 10px; transform: none; }
-body .learning-invitation-bubble { min-height: 44px; max-width: 180px; padding: 8px 12px; font-size: 14px; }
+body .learning-invitation-bubble { min-height: 48px; padding: 5px 12px 5px 6px; font-size: 16px; }
 body .learning-invitation-card { width:min(660px,94vw); border-color:var(--island-ink); padding:14px; }
 .learning-invitation-choices { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:10px; }
 .learning-invitation-choices > div { display:flex; flex-direction:column; padding:10px; background:var(--island-paper); border-radius:15px; }

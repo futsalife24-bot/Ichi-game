@@ -260,15 +260,19 @@ document.querySelector('#sweep').onclick=async()=>{
         find('#btnJump').dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{bubbles:true}));
         await waitFor(()=>game().player.pos.y>start+.1,'ジャンプ');
       }
-      if(i>=2){
-        // 開発用の一時データで住民のそばへ移動し、画面の選択肢から実物活動へ入る。
+      if(i>=1){
+        // 到着した場所から手元の「はなす」で歩き、返事をする前に会話の距離と記録を確認する。
         const {environment,scene}=game();
         const origin=(environment.group??environment.scene??scene).getWorldPosition(new Vector3());
         const [x,z]=INVITATION_WORLD_PLACES[selectedIsland].resident;
-        game().warp(origin.x+x,origin.z+z+1);
         await waitFor(()=>visible('#btnResidentTalk'),'はなす');
-        await check('第'+selectedIsland+'島の住民前');
+        const before=JSON.stringify(game().save.learningInvitation);
         find('#btnResidentTalk').click();
+        await waitFor(()=>visible('.learning-invitation-card button'),'住民への歩行と到着');
+        const pos=game().player.pos;
+        if(Math.hypot(pos.x-origin.x-x,pos.z-origin.z-z)>2.5||before!==JSON.stringify(game().save.learningInvitation))
+          throw Error('到着前に会話が開いたか、返事をする前に記録が変わりました。');
+        await check('第'+selectedIsland+'島のおさそい');
         find('.learning-invitation-card button').click();
         await waitFor(()=>visible('.learning-invitation-choices'),'おさそい');
         await check('第'+selectedIsland+'島の会話');
